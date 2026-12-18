@@ -10,7 +10,7 @@
     },
     ".githooks/pre-push": {
       "mode": "0755",
-      "sha256": "daf8ece9f93a9a9bb883849dfea23fae0eb8fc83c8657a63678d0cf0dae7a90a"
+      "sha256": "4ce30a2d016ae51dd04ec3a1597fa11dd7be86a681acbb7a81ed5c6509e9d845"
     },
     ".github/workflows/ci.yml": {
       "mode": "0644",
@@ -28,9 +28,17 @@
       "mode": "0644",
       "sha256": "05fc5c2cb768e145ac6e8a5a170e73e97ac86acb6d66e03431f620be701d0829"
     },
+    "README.de.md": {
+      "mode": "0644",
+      "sha256": "7288aa3f9c567eb9ac774590fb3a3d2003311e89b4735d6ccc8e7c896b909ec4"
+    },
     "README.md": {
       "mode": "0644",
-      "sha256": "1fdc00b6400f29cee4ef25e8cff2ffcd67cafbb4df0f0dc52ae018f21f15954a"
+      "sha256": "be7e48b6ba71ee909cb8d3ea189d4b08c499c512ebfd806b5292eeb4ff5f1cbf"
+    },
+    "VERSION.txt": {
+      "mode": "0644",
+      "sha256": "80447316529fc62014fbaa047fb67c51ac30e32830cda370405349d8d66d196c"
     },
     "manifest.py": {
       "mode": "0644",
@@ -42,51 +50,59 @@
     },
     "otf/__main__.py": {
       "mode": "0644",
-      "sha256": "b68e67162a35191635ab5c62973a0bf1cdd432429fb514df66320eb741d60eca"
+      "sha256": "525561084ea72b8b626c458df1e3eaca8c5c732ed7ea9038a66c2f4a21084d4b"
     },
     "otf/cache.py": {
       "mode": "0644",
-      "sha256": "07faffa551d4c371145645576f67d54644bcaf9b0722fba933ff6382c3a4cda3"
+      "sha256": "805b16175850ad404db8a041037bdd7e0fec6fec5a5cb477c40b9a7565e20ec9"
+    },
+    "otf/i18n.py": {
+      "mode": "0644",
+      "sha256": "0c65dc481b917a9b102aee4fd9b6229cb416c3783602113b0ac44ccdf7d057b8"
     },
     "otf/runner.py": {
       "mode": "0644",
-      "sha256": "16aef31cf83aede2e90be13397a6918186642846ad45dfb51099f2a40a0d3fb9"
+      "sha256": "eeed92b3365da29ed856d6efaf6fe1e2ac38e3affb1e0cd6ddcc9ab216ad37a4"
     },
     "otf/runtime.py": {
       "mode": "0644",
-      "sha256": "d80d21674b0d6b118d8906e2c4b8ec9f98f3a999781f83c1291170c9d7ea8daa"
+      "sha256": "9d429c7762436020d952ff5741bdeb420a7afdeaae64a8daafd6b8cfe4553da5"
     },
     "otf/wizard.py": {
       "mode": "0644",
-      "sha256": "284018f646c61b9bc4fef33d747e8535f0cb8cd4512acd880dcee9f232440bc9"
+      "sha256": "9b3b06d6d0860563bd2e228d4acb667c4e78ac0e3c6b9d7c4504c5b553dafdb4"
     },
     "start.ps1": {
       "mode": "0644",
-      "sha256": "142ca0302ee4d0fc8e0756bace8dacb7c26f984044afdee6ccaa5e23192815d3"
+      "sha256": "1446f06917c5b931fe421603afea39760857a408564d34524727be694832f945"
     },
     "start.sh": {
       "mode": "0755",
-      "sha256": "4f592692e71e065a2d2c2d743cc7751ac7aca37d349733bf2ee4f81128e1cc28"
+      "sha256": "2237de6ad17c6ab4d99bd9667735b103882c9172eeb25cd16f577d4e5b1de34c"
     },
     "tests/test_cache.py": {
       "mode": "0644",
-      "sha256": "088d66981a8a518708c9a977b1e011f42fa53078d21b931bba358b2c6043549e"
+      "sha256": "f0b8ee164a4b27776f2bdb431db87feff3a437065b3337975f00fa981d9c0a75"
+    },
+    "tests/test_i18n.py": {
+      "mode": "0644",
+      "sha256": "9cfe30143f901318ddd907c446f1556ae1c117b6e97bbc9950f62250bc0d1b7b"
     },
     "tests/test_manifest.py": {
       "mode": "0644",
-      "sha256": "8d0e1b650a0b25f41ee0d56dddebf17803a082b0aa3aa042c27b87fc88083c22"
+      "sha256": "4f5cf862df56957098b7b0a621f270728698c0ec1cdfef471cdcfa7f6f8d36bc"
     },
     "tests/test_runtime.py": {
       "mode": "0644",
-      "sha256": "384b500e9629859f7e92b12a7ee4228e4199cdc7ef1ef2ac1b76dc5b2e63acd6"
+      "sha256": "0435ed1f47c5bf8b0bc61948c86db4f71331ec65f127e3acf7627382cfe8f03b"
     },
     "tests/test_starters.py": {
       "mode": "0644",
-      "sha256": "49f96fafc9a3d3aadf0c6a4ab0eb648132dffbbc25389653c1a2ef63ed88bad4"
+      "sha256": "fbd8b7f33e5bdcbf53ca5aab2cc4576c2f26397901617a84e1f137924c7fcd9b"
     },
     "tests/test_wizard.py": {
       "mode": "0644",
-      "sha256": "c6667f195f7a37515b3c39bf9b24b2aa26d5f4048866739038418bed8be47eb7"
+      "sha256": "b0e1968b157222e04b2474370068059c0ffe00090fecec81fce1c7d1206b57d0"
     }
   },
   "profile": "OnTheFly",

@@ -9,6 +9,8 @@ import sys
 import sysconfig
 from pathlib import Path
 
+from .i18n import tr
+
 CONTROLLER_LOCK = "requirements-controller.txt"
 COLLECTIONS_REQUIREMENTS = "requirements-extra.yml"
 COLLECTIONS_LOCK = "collections.lock.json"
@@ -29,7 +31,11 @@ def _runtime_id(code, kerberos):
         try:
             digest.update(hashlib.sha256((code / name).read_bytes()).digest())
         except OSError:
-            print(f"Laufzeit: Lockdatei {name} fehlt oder ist nicht lesbar.", file=sys.stderr)
+            print(tr(
+                "Laufzeit: Lockdatei {name} fehlt oder ist nicht lesbar.",
+                "Runtime: Lock file {name} is missing or unreadable.",
+                name=name,
+            ), file=sys.stderr)
             raise
     return digest.hexdigest()
 
@@ -46,7 +52,10 @@ def _run(command, code, env):
                     status = process.wait(timeout=30)
                     break
                 except subprocess.TimeoutExpired:
-                    print("Laufzeit: Aktueller Schritt läuft noch …", file=sys.stderr, flush=True)
+                    print(tr(
+                        "Laufzeit: Aktueller Schritt läuft noch …",
+                        "Runtime: Current step is still running …",
+                    ), file=sys.stderr, flush=True)
         except BaseException:
             # Stop builds and Galaxy's descendants before removing the runtime.
             try:
@@ -59,14 +68,22 @@ def _run(command, code, env):
 
 
 def _step(command, code, env, phase, hint):
-    print(f"Laufzeit: {phase} …", file=sys.stderr, flush=True)
+    print(tr("Laufzeit: {phase} …", "Runtime: {phase} …", phase=phase), file=sys.stderr, flush=True)
     try:
         _run(command, code, env)
     except subprocess.CalledProcessError as error:
-        print(f"Laufzeit: {phase} fehlgeschlagen (Exitcode {error.returncode}). {hint}", file=sys.stderr)
+        print(tr(
+            "Laufzeit: {phase} fehlgeschlagen (Exitcode {code}). {hint}",
+            "Runtime: Step failed (exit code {code}): {phase}. {hint}",
+            phase=phase, code=error.returncode, hint=hint,
+        ), file=sys.stderr)
         raise
     except OSError:
-        print(f"Laufzeit: {phase} konnte nicht starten. {hint}", file=sys.stderr)
+        print(tr(
+            "Laufzeit: {phase} konnte nicht starten. {hint}",
+            "Runtime: Could not start this step: {phase}. {hint}",
+            phase=phase, hint=hint,
+        ), file=sys.stderr)
         raise
 
 
@@ -108,21 +125,37 @@ def ensure(root: Path, code: Path, kerberos: bool) -> Path:
         config.write_text("[defaults]\n", encoding="utf-8")
         _step(
             [sys.executable, "-IB", "-m", "venv", str(venv)], code, env,
-            "Python-Umgebung erstellen", "Python-Installation auf venv und ensurepip prüfen.",
+            tr("Python-Umgebung erstellen", "Create the Python environment"),
+            tr(
+                "Python-Installation auf venv und ensurepip prüfen.",
+                "Check whether the Python installation includes venv and ensurepip.",
+            ),
         )
 
         pip = [
             str(python), "-IB", "-m", "pip", "--isolated", "--disable-pip-version-check",
             "--no-input", "--no-cache-dir", "install", "--require-hashes", "--only-binary=:all:",
         ]
-        pip_hint = "HTTPS-Zugriff auf den Paketindex und passende Wheels für Python und Plattform prüfen."
-        _step([*pip, "-r", CONTROLLER_LOCK], code, env, "Python-Pakete aus dem Lock installieren", pip_hint)
+        pip_hint = tr(
+            "HTTPS-Zugriff auf den Paketindex und passende Wheels für Python und Plattform prüfen.",
+            "Check HTTPS access to the package index and whether wheels are available for this Python and platform.",
+        )
+        _step(
+            [*pip, "-r", CONTROLLER_LOCK], code, env,
+            tr("Python-Pakete aus dem Lock installieren", "Install Python packages from the lock file"), pip_hint,
+        )
         if kerberos:
-            _step([*pip, "-r", KERBEROS_BUILD_LOCK], code, env, "Kerberos-Build-Werkzeuge installieren", pip_hint)
+            _step(
+                [*pip, "-r", KERBEROS_BUILD_LOCK], code, env,
+                tr("Kerberos-Build-Werkzeuge installieren", "Install Kerberos build tools"), pip_hint,
+            )
             _step(
                 [*pip, "--no-binary=pykerberos", "--no-build-isolation", "-r", KERBEROS_LOCK],
-                code, env, "Kerberos-Unterstützung bauen",
-                "Compiler, Python- und Kerberos-Header sowie Zugriff auf den Paketindex prüfen.",
+                code, env, tr("Kerberos-Unterstützung bauen", "Build Kerberos support"),
+                tr(
+                    "Compiler, Python- und Kerberos-Header sowie Zugriff auf den Paketindex prüfen.",
+                    "Check the compiler, Python and Kerberos headers, and access to the package index.",
+                ),
             )
 
         collections.mkdir(mode=0o700)
@@ -132,12 +165,19 @@ def ensure(root: Path, code: Path, kerberos: bool) -> Path:
             "install", "--galaxy", str(galaxy), "--destination", str(collections),
         ]
         _step(
-            install_collections, code, env, "Gesperrte Galaxy-Collections prüfen und installieren",
-            "HTTPS-Zugriff auf Galaxy und Übereinstimmung mit collections.lock.json prüfen.",
+            install_collections, code, env,
+            tr("Gesperrte Galaxy-Collections prüfen und installieren", "Verify and install locked Galaxy collections"),
+            tr(
+                "HTTPS-Zugriff auf Galaxy und Übereinstimmung mit collections.lock.json prüfen.",
+                "Check HTTPS access to Galaxy and verify that the collections match collections.lock.json.",
+            ),
         )
         _step(
-            [str(playbook), "--version"], code, env, "Ansible-Start prüfen",
-            "Die private ansible.cfg und die installierte Python-Umgebung prüfen.",
+            [str(playbook), "--version"], code, env, tr("Ansible-Start prüfen", "Verify that Ansible starts"),
+            tr(
+                "Die private ansible.cfg und die installierte Python-Umgebung prüfen.",
+                "Check the private ansible.cfg and the installed Python environment.",
+            ),
         )
         ready.touch(exist_ok=False)
     except BaseException:

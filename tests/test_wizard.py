@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, Mock
 import pytest
 
 from otf import runner, wizard
+from otf.i18n import language, set_language
 
 
 @pytest.fixture
@@ -40,6 +41,16 @@ def private_umask():
         os.umask(original)
 
 
+@pytest.fixture(autouse=True)
+def reset_language():
+    original = language()
+    set_language("de")
+    try:
+        yield
+    finally:
+        set_language(original)
+
+
 def parse(*argv, addons=(), kerberos=False):
     parser = argparse.ArgumentParser()
     wizard.arguments(parser)
@@ -58,16 +69,21 @@ def pretend_local_root(monkeypatch):
     monkeypatch.setattr(wizard.os, "geteuid", lambda: 0)
 
 
-def test_local_preview_separates_inventory_and_cleans_up(tree, monkeypatch, capsys):
+@pytest.mark.parametrize(("lang", "local_host", "preview"), [
+    ("de", "dieses System", "Vorschau: Basispakete, MOTD, Audit / Accounting"),
+    ("en", "this system", "Preview: Base packages, MOTD, Audit / accounting"),
+])
+def test_local_preview_separates_inventory_and_cleans_up(tree, monkeypatch, capsys, lang, local_host, preview):
+    set_language(lang)
     pretend_local_root(monkeypatch)
-    answer(monkeypatch, "lxc", "1 7", "sudo")
+    answer(monkeypatch, "lxc", "1 4 7", "sudo", "Nord Werk", "IT-Administration", "René")
     monkeypatch.setattr(wizard, "getpass", Mock(side_effect=AssertionError))
     invoked = []
 
     def play(work, env, venv, path, targets, *, check):
         invoked.append(work)
         assert check and path.name == "base.yml"
-        assert targets == {"otf_1": "dieses System"}
+        assert targets == {"otf_1": local_host}
         inventory = json.loads((work / "inventory/hosts.yml").read_text())
         group = inventory["all"]["children"]["all_linux_systems"]
         assert inventory["all"]["children"]["opnsense_firewall"]["hosts"] == {}
@@ -79,6 +95,10 @@ def test_local_preview_separates_inventory_and_cleans_up(tree, monkeypatch, caps
         settings = json.loads((files / "settings.yml").read_text())
         assert settings["proxmox_type"] == "lxc"
         assert settings["base_packages"] == ["sudo"]
+        assert settings["controller_lang"] == lang
+        assert settings["site_name"] == "Nord Werk"
+        assert settings["site_managed_by"] == "IT-Administration"
+        assert settings["motd_hap"] == "René"
         assert settings["features"]["accounting"]
         assert not settings["features"]["ssh_hardening"]
         assert (files / "secrets.yml").read_text() == "{}\n"
@@ -90,11 +110,19 @@ def test_local_preview_separates_inventory_and_cleans_up(tree, monkeypatch, caps
     monkeypatch.setattr(runner, "play", play)
     assert wizard.run(parse("--local", "--check"), *tree) == 0
     assert len(invoked) == 1 and not invoked[0].exists()
-    assert "TANSS" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "TANSS" in output and preview in output
 
 
 @pytest.mark.parametrize("kerberos", [False, True])
-def test_windows_uses_verified_resolver_and_isolated_credentials(tree, tmp_path, monkeypatch, capsys, kerberos):
+@pytest.mark.parametrize(("lang", "yes", "no", "preview"), [
+    ("de", "ja", "nein", "Vorschau: Windows-Basis"),
+    ("en", "y", "n", "Preview: Windows baseline"),
+])
+def test_windows_uses_verified_resolver_and_isolated_credentials(
+    tree, tmp_path, monkeypatch, capsys, kerberos, lang, yes, no, preview,
+):
+    set_language(lang)
     code, _ = tree
     resolver = code / "templates/windows/access.yml.example"
     resolver.write_text("# released Windows resolver\n")
@@ -105,9 +133,10 @@ def test_windows_uses_verified_resolver_and_isolated_credentials(tree, tmp_path,
     replies = ["windows", str(ca)]
     if kerberos:
         replies.append(str(krb))
-    answer(monkeypatch, *replies, "", "", "nein", "nein", "ja")
+    answer(monkeypatch, *replies, "", "", no, no, yes)
     password = 'TestSecret"{{ literal }}'
-    monkeypatch.setattr(wizard, "getpass", lambda prompt: password)
+    password_prompt = Mock(return_value=password)
+    monkeypatch.setattr(wizard, "getpass", password_prompt)
     monkeypatch.setattr(wizard.shutil, "which", lambda *args, **kwargs: "/usr/bin/kinit")
     monkeypatch.setenv("KRB5CCNAME", "FILE:/external.ccache")
     monkeypatch.setenv("ANSIBLE_HOST_KEY_CHECKING", "False")
@@ -122,6 +151,7 @@ def test_windows_uses_verified_resolver_and_isolated_credentials(tree, tmp_path,
         assert (work / "inventory/group_vars/all_windows_systems.yml").read_bytes() == resolver.read_bytes()
         group = work / "inventory/group_vars/all"
         settings = json.loads((group / "settings.yml").read_text())
+        assert settings["controller_lang"] == lang
         assert settings["features"]["kerberos"] is kerberos
         assert settings["windows_connection"]["certificate_validation"] == "validate"
         assert settings["windows_connection"]["transport"] == ("kerberos" if kerberos else "ntlm")
@@ -145,8 +175,39 @@ def test_windows_uses_verified_resolver_and_isolated_credentials(tree, tmp_path,
     assert wizard.run(args, *tree) == 0
     assert [name for _, name in jobs] == ["base.yml", "deploy.yml"]
     assert not jobs[0][0].exists()
-    assert "TestSecret" not in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "TestSecret" not in output and preview in output
+    password_prompt.assert_called_once_with("WinRM password: " if lang == "en" else "WinRM-Kennwort: ")
 
+
+@pytest.mark.parametrize(("lang", "note"), [
+    ("de", "Nur Ansible-Vorschau"),
+    ("en", "Ansible preview only"),
+])
+def test_wizard_cli_help_uses_selected_language(lang, note):
+    set_language(lang)
+    parser = argparse.ArgumentParser(add_help=False)
+    wizard.arguments(parser)
+    assert note in parser.format_help()
+
+
+@pytest.mark.parametrize(("lang", "replies", "yes_no"), [
+    ("de", ("ja", "j", "nein", "n", "yes", ""), "ja/nein"),
+    ("en", ("yes", "y", "no", "n", "ja", ""), "yes/no"),
+])
+def test_confirmation_uses_language_specific_answers(monkeypatch, lang, replies, yes_no):
+    set_language(lang)
+    pending = iter(replies)
+
+    def respond(prompt):
+        assert f"({yes_no})" in prompt
+        return next(pending)
+
+    monkeypatch.setattr("builtins.input", respond)
+    assert [wizard._confirm("Confirm") for _ in range(4)] == [True, True, False, False]
+    with pytest.raises(wizard.InvalidInput, match="Enter yes or no" if lang == "en" else "Bitte ja oder nein"):
+        wizard._confirm("Confirm")
+    assert wizard._confirm("Confirm", default=True)
 
 def test_core_dc_requires_explicit_pilot_confirmation(tree, monkeypatch, capsys):
     answer(monkeypatch, "windows", "", "", "", "nein", "nein", "")
@@ -162,9 +223,11 @@ def test_core_dc_requires_explicit_pilot_confirmation(tree, monkeypatch, capsys)
 @pytest.mark.parametrize(("success", "confirmation", "expected"), [
     (False, None, [True]),
     (True, "no", [True]),
+    (True, "yes", [True]),
     (True, "APPLY", [True, False]),
 ])
 def test_preview_is_required_before_application(tree, monkeypatch, success, confirmation, expected):
+    set_language("en")
     pretend_local_root(monkeypatch)
     monkeypatch.setattr(wizard.sys.stdin, "isatty", lambda: True)
     prompt = ["vm", "1", ""]
@@ -257,12 +320,18 @@ def test_remote_ssh_offers_agent_or_key_path(tree, tmp_path, monkeypatch, choose
     assert len(calls) == 1 and not calls[0].exists()
 
 
-def test_target_pattern_cannot_be_passed_to_ansible(tree, monkeypatch):
+@pytest.mark.parametrize(("lang", "error"), [
+    ("de", "Ungültige Adresse"),
+    ("en", "Invalid address"),
+])
+def test_target_pattern_cannot_be_passed_to_ansible(tree, monkeypatch, capsys, lang, error):
+    set_language(lang)
     answer(monkeypatch, "linux")
     play = Mock()
     monkeypatch.setattr(runner, "play", play)
     assert wizard.run(parse("--hosts", "ops:all"), *tree) == 2
     play.assert_not_called()
+    assert error in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(("output", "result"), [
@@ -271,7 +340,12 @@ def test_target_pattern_cannot_be_passed_to_ansible(tree, monkeypatch):
     ("otf_1 : ok=2 changed=1 unreachable=0 failed=0 skipped=3 rescued=1 ignored=0", False),
     ("otf_2 : ok=2 changed=1 unreachable=0 failed=0 skipped=3 rescued=0 ignored=0", False),
 ])
-def test_runner_only_displays_expected_recap(tree, tmp_path, capsys, output, result):
+@pytest.mark.parametrize(("lang", "changed", "missing", "failure"), [
+    ("de", "geändert", "kein Prüfergebnis", "nicht vollständig erfolgreich"),
+    ("en", "changed", "no result", "did not fully succeed"),
+])
+def test_runner_only_displays_expected_recap(tree, tmp_path, capsys, output, result, lang, changed, missing, failure):
+    set_language(lang)
     code, venv = tree
     work = tmp_path / "work"
     work.mkdir(mode=0o700)
@@ -293,6 +367,24 @@ def test_runner_only_displays_expected_recap(tree, tmp_path, capsys, output, res
     captured = capsys.readouterr()
     assert "private-content" not in (captured.out + captured.err)
     assert "test.example.invalid" in captured.out
+    assert (changed if output.startswith("otf_1") else missing) in captured.out
+    assert (failure in captured.out) is not result
+
+
+@pytest.mark.parametrize(("lang", "summary", "missing"), [
+    ("de", "Lynis-Index 72/100; Warnungen: 1.", "kein gültiger neuer Lynis-Bericht."),
+    ("en", "Lynis index 72/100; warnings: 1.", "no valid new Lynis report."),
+])
+def test_lynis_summary_is_localized_without_report_contents(tmp_path, capsys, lang, summary, missing):
+    set_language(lang)
+    report = tmp_path / "reports" / "lynis" / "otf_1" / "report.dat"
+    report.parent.mkdir(parents=True)
+    report.write_text("hardening_index=72\nwarning[]=private-warning\n")
+    assert not wizard._show_lynis(tmp_path, {"otf_1": "host-a", "otf_2": "host-b"})
+    output = capsys.readouterr().out
+    assert f"host-a: {summary}" in output
+    assert f"host-b: {missing}" in output
+    assert "private-warning" not in output
 
 
 def test_runner_kills_process_group_on_interruption(tree, tmp_path, monkeypatch):

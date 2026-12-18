@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .i18n import tr
+
 _RECAP = re.compile(
     r"(?P<host>otf_\d+)\s+:\s+ok=(?P<ok>\d+)\s+changed=(?P<changed>\d+)"
     r"\s+unreachable=(?P<unreachable>\d+)\s+failed=(?P<failed>\d+)"
@@ -88,15 +90,17 @@ def play(
     for alias, host in targets.items():
         counts = recap.get(alias)
         if not counts:
-            print(f"  {host}: kein Prüfergebnis.")
+            print(tr("  {host}: kein Prüfergebnis.", "  {host}: no result.", host=host))
             success = False
             continue
-        print(f"  {host}: {counts['ok']} OK, {counts['changed']} geändert, "
-              f"{counts['skipped']} übersprungen, {counts['failed']} fehlgeschlagen, "
-              f"{counts['unreachable']} unerreichbar, {counts['rescued']} gerettet, "
-              f"{counts['ignored']} ignoriert.")
+        print(tr("  {host}: {ok} OK, {changed} geändert, {skipped} übersprungen, {failed} fehlgeschlagen, "
+                 "{unreachable} unerreichbar, {rescued} gerettet, {ignored} ignoriert.",
+                 "  {host}: {ok} OK, {changed} changed, {skipped} skipped, {failed} failed, "
+                 "{unreachable} unreachable, {rescued} rescued, {ignored} ignored.",
+                 host=host, **counts))
         if not counts["ok"] or any(counts[key] for key in ("failed", "unreachable", "rescued", "ignored")):
             success = False
     if not success:
-        print(f"  Ansible-Lauf nicht vollständig erfolgreich (Exit {status}).")
+        print(tr("  Ansible-Lauf nicht vollständig erfolgreich (Exit {status}).",
+                 "  Ansible run did not fully succeed (exit {status}).", status=status))
     return success

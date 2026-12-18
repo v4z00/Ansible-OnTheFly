@@ -30,6 +30,18 @@ class ShellStarterTests(unittest.TestCase):
         self.bin.mkdir()
         (self.bin / "dirname").symlink_to(shutil.which("dirname"))
         self.brew = self.directory / "brew with spaces"
+        self.bash_env = self.directory / "bash-env"
+        self.bash_env.write_text(
+            """# Keep the test independent of the host's Homebrew installations.
+command() {
+    if [[ $1 == -v && $2 == /* && $2 != "$HOMEBREW_PREFIX/"* ]]; then
+        return 1
+    fi
+    builtin command "$@"
+}
+""",
+            encoding="utf-8",
+        )
 
     def fake_python(self, path, version_status):
         write_executable(
@@ -44,11 +56,17 @@ exit 19
 """,
         )
 
-    def start(self):
+    def start(self, *arguments, language=""):
         return subprocess.run(
-            ["/bin/bash", str(ROOT / "start.sh"), "--addon", "CoreDC", "space & $value"],
+            ["/bin/bash", str(ROOT / "start.sh"), *arguments],
             cwd=self.directory,
-            env={**os.environ, "PATH": str(self.bin), "HOMEBREW_PREFIX": str(self.brew)},
+            env={
+                **os.environ,
+                "PATH": str(self.bin),
+                "HOMEBREW_PREFIX": str(self.brew),
+                "BASH_ENV": str(self.bash_env),
+                "CONTROLLER_LANG": language,
+            },
             capture_output=True,
             check=False,
             text=True,
@@ -56,11 +74,12 @@ exit 19
         )
 
     def assert_launched(self, binary):
-        result = self.start()
+        arguments = ["--addon", "CoreDC", "--lang", "EN", "space & $value"]
+        result = self.start(*arguments, language="de")
         self.assertEqual(result.returncode, 19, result.stderr)
         self.assertEqual(
             result.stdout.splitlines(),
-            [str(binary), str(ROOT), "-B", "-m", "otf", "--addon", "CoreDC", "space & $value"],
+            [str(binary), str(ROOT), "-B", "-m", "otf", *arguments],
         )
 
     def test_supported_default_python(self):
@@ -80,6 +99,20 @@ exit 19
         binary = self.brew / "opt/python@3.13/bin/python3.13"
         self.fake_python(binary, 0)
         self.assert_launched(binary)
+
+    def test_missing_python_uses_cli_language_then_environment_then_german(self):
+        for arguments, environment, expected in (
+            ((), "", "braucht Python"),
+            ((), "EN", "requires Python"),
+            (("--check", "--lang", "EN"), "de", "requires Python"),
+            (("--lang=en",), "de", "requires Python"),
+            (("--lang=DE",), "en", "braucht Python"),
+            (("--", "--lang=en"), "de", "braucht Python"),
+        ):
+            with self.subTest(arguments=arguments, environment=environment):
+                result = self.start(*arguments, language=environment)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(expected, result.stderr)
 
 
 @unittest.skipUnless(PWSH, "pwsh required for the PowerShell parser")
@@ -161,7 +194,7 @@ else:
 """
 
 POWERSHELL_TEST_DRIVER = r"""
-param([switch] $WithArguments)
+param([switch] $WithArguments, [string] $Lang)
 
 # Change only the OS-specific executable lookup. The WSL calls then reach a
 # private native stub, even on a host with WSL installed.
@@ -182,7 +215,11 @@ $text = $text.Insert($lookup.StartOffset,
 $testStarter = Join-Path $PSScriptRoot 'start.ps1'
 [IO.File]::WriteAllText($testStarter, $text)
 
-function Read-Host { $env:OTF_FAKE_CONFIRM }
+function Read-Host {
+    param($Prompt)
+    Write-Information $Prompt -InformationAction Continue
+    $env:OTF_FAKE_CONFIRM
+}
 function Start-Process {
     [CmdletBinding()]
     param($FilePath, $ArgumentList, $Verb, [switch] $Wait, [switch] $PassThru)
@@ -197,6 +234,7 @@ $starterArguments = @{}
 if ($WithArguments) {
     $starterArguments = @{ Addon = 'coredc'; Kerberos = $true; Check = $true; Prepare = $true; Local = $true }
 }
+if ($PSBoundParameters.ContainsKey('Lang')) { $starterArguments.Lang = $Lang }
 $PSNativeCommandArgumentPassing = 'Legacy'
 & $testStarter @starterArguments
 exit $LASTEXITCODE
@@ -217,12 +255,15 @@ class WindowsStarterTests(unittest.TestCase):
         self.driver.write_text(POWERSHELL_TEST_DRIVER, encoding="utf-8")
         self.expected_linux_path = "/mnt/c/Repo ä ' & $value [x]/start.sh"
 
-    def start(self, with_arguments=False, **settings):
+    def start(self, with_arguments=False, lang=None, **settings):
         options = ["-WithArguments"] if with_arguments else []
+        if lang is not None:
+            options.extend(["-Lang", lang])
         result = subprocess.run(
             [PWSH, "-NoProfile", "-NonInteractive", "-File", str(self.driver), *options],
             env={
                 **os.environ,
+                "CONTROLLER_LANG": "",
                 "LOCALAPPDATA": str(self.directory),
                 "OTF_STARTER_SOURCE": str(ROOT / "start.ps1"),
                 "OTF_FAKE_LOG": str(self.log),
@@ -263,6 +304,18 @@ class WindowsStarterTests(unittest.TestCase):
             },
         )
         self.assertIn("Neustart", result.stdout)
+        self.assertIn("[j/N]", result.stdout)
+
+    def test_english_uac_prompt_accepts_english_confirmation(self):
+        result, calls = self.start(
+            lang="EN", CONTROLLER_LANG="de", OTF_FAKE_STATUS="1", OTF_FAKE_CONFIRM="YES",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [["--status"]])
+        self.assertEqual(json.loads(self.uac_log.read_text())["verb"], "RunAs")
+        self.assertIn("Run wsl --install --no-distribution now? [y/N]", result.stdout)
+        self.assertIn("requires administrator privileges (UAC)", result.stdout)
+        self.assertIn("restart manually only after explicit approval", result.stdout)
 
     def test_unavailable_wsl_does_not_elevate_without_confirmation(self):
         result, calls = self.start(OTF_FAKE_STATUS="1")
@@ -289,10 +342,22 @@ class WindowsStarterTests(unittest.TestCase):
         self.assertEqual(
             calls[-1][:5], ["--distribution", "Debian", "--exec", "/bin/bash", "--"],
         )
+        self.assertEqual(calls[-1][-2:], ["--lang", "de"])
+
+    def test_english_environment_localizes_debian_setup_and_reaches_python(self):
+        result, calls = self.start(CONTROLLER_LANG="EN", OTF_FAKE_NEW="1", OTF_FAKE_MISSING="jq")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Create a Linux user and choose a password.", result.stdout)
+        self.assertIn("Missing Debian packages: jq", result.stdout)
+        self.assertEqual(calls[-1][-2:], ["--lang", "en"])
 
     def test_native_paths_arguments_and_return_code(self):
         result, calls = self.start(
-            with_arguments=True, OTF_FAKE_RUN_EXIT="23", OTF_FAKE_LINUX_PATH=self.expected_linux_path,
+            with_arguments=True,
+            lang="DE",
+            CONTROLLER_LANG="en",
+            OTF_FAKE_RUN_EXIT="23",
+            OTF_FAKE_LINUX_PATH=self.expected_linux_path,
         )
         self.assertEqual(result.returncode, 23, result.stderr)
         self.assertIn(
@@ -303,7 +368,7 @@ class WindowsStarterTests(unittest.TestCase):
         self.assertEqual(
             calls[-1],
             ["--distribution", "Debian", "--user", "root", "--exec", "/bin/bash", "--", self.expected_linux_path,
-             "--addon", "CoreDC", "--kerberos", "--prepare", "--check", "--local"],
+             "--lang", "de", "--addon", "CoreDC", "--kerberos", "--prepare", "--check", "--local"],
         )
         self.assertEqual(
             {call[-1] for call in calls if "/usr/bin/dpkg-query" in call},
@@ -336,6 +401,12 @@ class WindowsStarterTests(unittest.TestCase):
         self.assertIn("APT-Paketlisten konnten nicht aktualisiert werden", result.stderr)
         self.assertEqual(calls[-1][-1], "update")
         self.assertEqual(sum("/usr/bin/apt-get" in call for call in calls), 1)
+
+    def test_english_apt_error(self):
+        result, calls = self.start(lang="EN", OTF_FAKE_MISSING="git", OTF_FAKE_APT_UPDATE_EXIT="100")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Could not update APT package lists.", result.stderr)
+        self.assertEqual(calls[-1][-1], "update")
 
     def test_apt_dependency_upgrade_blocks_installation(self):
         result, calls = self.start(OTF_FAKE_MISSING="jq", OTF_FAKE_APT_UPGRADE="1")

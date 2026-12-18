@@ -6,8 +6,77 @@ param(
     [switch] $Kerberos,
     [switch] $Prepare,
     [switch] $Check,
-    [switch] $Local
+    [switch] $Local,
+    [ValidateSet('de', 'en')]
+    [string] $Lang
 )
+
+$language = if ($PSBoundParameters.ContainsKey('Lang')) {
+    $Lang.ToLowerInvariant()
+}
+elseif ($env:CONTROLLER_LANG -ieq 'en') {
+    'en'
+}
+else {
+    'de'
+}
+
+$messages = if ($language -eq 'en') {
+    @{
+        WslListFailed = 'Could not list registered WSL distributions. Check wsl --list --verbose.'
+        DebianInstallFailed = 'Could not install Debian. Check WSL status and access to the Debian installation source.'
+        OobeStart = 'Start Debian for the first time now. Create a Linux user and choose a password.'
+        OobeExit = 'Once the Debian shell is ready, type exit to return to this starter.'
+        OobeFailed = 'Debian setup is incomplete. Open Debian from the Start menu, create a user, and run the starter again.'
+        NoDefaultUser = 'Debian has no regular default user yet. Complete the setup by opening Debian from the Start menu.'
+        MissingPackages = 'Missing Debian packages: {0}'
+        AptUpdateFailed = 'Could not update APT package lists. Check your network connection and Debian package sources.'
+        AptPlanFailed = 'APT could not prepare installation of the missing Debian packages.'
+        AptChangesInstalled = 'Installation would change already installed Debian packages. Review the installed packages outside this starter.'
+        AptInstallFailed = 'Could not install the missing Debian packages. Check APT output and the Debian package sources.'
+        WslManualGuide = 'Microsoft guide for Windows 11 and current versions of Windows 10: https://learn.microsoft.com/windows/wsl/install'
+        WslWingetHint = 'If WinGet is available, you can run this command yourself:'
+        WslManualUac = 'Confirm the UAC prompt yourself. If Windows requires a restart, restart manually only after explicit approval.'
+        WslMissing = 'wsl.exe is missing. Run start.ps1 again after setting up WSL manually.'
+        WslNeedsUac = 'WSL is not ready. Setting it up without a distribution requires administrator privileges (UAC).'
+        WslConfirm = 'Run wsl --install --no-distribution now? [y/N]'
+        Yes = @('y', 'yes')
+        WslNotStarted = 'WSL setup was not started.'
+        WslUacFailed = 'Could not start WSL setup with administrator privileges. Confirm the UAC prompt and try again.'
+        WslInstallFailed = 'WSL setup failed (exit code {0}). Check Windows and WSL updates and system requirements.'
+        WslInstallFinished = 'WSL setup finished. If Windows requires a restart, restart manually only after explicit approval. Then run start.ps1 again.'
+        DebianStartFailed = 'Could not start Debian. Check WSL status and complete Debian setup if necessary.'
+        StartPathFailed = 'Cannot reach start.sh from Debian. Put the repository on a drive mounted in WSL.'
+    }
+}
+else {
+    @{
+        WslListFailed = 'Die registrierten WSL-Distributionen konnten nicht abgefragt werden. Bitte wsl --list --verbose pruefen.'
+        DebianInstallFailed = 'Debian konnte nicht installiert werden. WSL-Status und den Zugriff auf die Debian-Installationsquelle pruefen.'
+        OobeStart = 'Jetzt Debian zum ersten Mal starten. Einen Linux-Benutzer und sein Passwort anlegen.'
+        OobeExit = 'Sobald die Debian-Shell bereit ist, mit exit zu diesem Starter zurueckkehren.'
+        OobeFailed = 'Debian-Ersteinrichtung nicht abgeschlossen. Debian im Startmenue oeffnen, Benutzer anlegen und den Starter erneut ausfuehren.'
+        NoDefaultUser = 'Debian hat noch keinen regulaeren Standardbenutzer. Die Ersteinrichtung ueber Debian im Startmenue abschliessen.'
+        MissingPackages = 'Fehlende Debian-Pakete: {0}'
+        AptUpdateFailed = 'APT-Paketlisten konnten nicht aktualisiert werden. Netzwerk und Debian-Paketquellen pruefen.'
+        AptPlanFailed = 'APT konnte die Installation der fehlenden Debian-Pakete nicht vorbereiten.'
+        AptChangesInstalled = 'Die Installation wuerde bereits installierte Debian-Pakete aendern. APT-Paketstand ausserhalb des Starters pruefen.'
+        AptInstallFailed = 'Installation der fehlenden Debian-Pakete fehlgeschlagen. APT-Ausgabe und Debian-Paketquellen pruefen.'
+        WslManualGuide = 'Microsoft-Anleitung fuer Windows 11 und aktuelles Windows 10: https://learn.microsoft.com/windows/wsl/install'
+        WslWingetHint = 'Mit vorhandenem WinGet alternativ selbst ausfuehren:'
+        WslManualUac = 'Eine UAC-Abfrage selbst bestaetigen. Falls Windows einen Neustart verlangt, diesen erst nach ausdruecklicher Freigabe manuell ausfuehren.'
+        WslMissing = 'wsl.exe fehlt. Nach der manuellen Einrichtung start.ps1 erneut aufrufen.'
+        WslNeedsUac = 'WSL ist nicht betriebsbereit. Die Einrichtung ohne Distribution benoetigt Administratorrechte (UAC).'
+        WslConfirm = 'Jetzt wsl --install --no-distribution ausfuehren? [j/N]'
+        Yes = @('j', 'ja')
+        WslNotStarted = 'WSL-Einrichtung nicht gestartet.'
+        WslUacFailed = 'WSL-Einrichtung konnte nicht mit Administratorrechten gestartet werden. Die UAC-Abfrage bestaetigen und erneut versuchen.'
+        WslInstallFailed = 'WSL-Einrichtung fehlgeschlagen (Exitcode {0}). Windows- und WSL-Updates sowie die Voraussetzungen pruefen.'
+        WslInstallFinished = 'WSL-Einrichtung beendet. Falls Windows einen Neustart verlangt, diesen erst nach ausdruecklicher Freigabe manuell ausfuehren. Danach start.ps1 erneut aufrufen.'
+        DebianStartFailed = 'Debian kann nicht gestartet werden. WSL-Status pruefen und gegebenenfalls die Debian-Ersteinrichtung abschliessen.'
+        StartPathFailed = 'start.sh ist in Debian nicht erreichbar. Das Repository auf einem von WSL eingebundenen Laufwerk ablegen.'
+    }
+}
 
 # Native commands use their exit codes, including for probes with expected failures.
 $ErrorActionPreference = 'Continue'
@@ -31,7 +100,7 @@ function Test-DebianRegistered {
         $registrations = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
         if ((Test-Path -LiteralPath $registrations -ErrorAction Stop) -and
             (Get-ChildItem -LiteralPath $registrations -ErrorAction Stop)) {
-            throw 'Die registrierten WSL-Distributionen konnten nicht abgefragt werden. Bitte wsl --list --verbose pruefen.'
+            throw $messages.WslListFailed
         }
         return $false
     }
@@ -48,11 +117,11 @@ function Test-DebianRegistered {
 function Initialize-Debian {
     & $wsl --install --distribution Debian --no-launch
     if ($LASTEXITCODE -ne 0) {
-        throw 'Debian konnte nicht installiert werden. WSL-Status und den Zugriff auf die Debian-Installationsquelle pruefen.'
+        throw $messages.DebianInstallFailed
     }
 
-    Write-Information 'Jetzt Debian zum ersten Mal starten. Einen Linux-Benutzer und sein Passwort anlegen.' -InformationAction Continue
-    Write-Information 'Sobald die Debian-Shell bereit ist, mit exit zu diesem Starter zurueckkehren.' -InformationAction Continue
+    Write-Information $messages.OobeStart -InformationAction Continue
+    Write-Information $messages.OobeExit -InformationAction Continue
     # Older Store packages need the Debian launcher for the first registration.
     $debianLauncher = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\debian.exe'
     if (-not (Test-DebianRegistered) -and (Test-Path -LiteralPath $debianLauncher -PathType Leaf)) {
@@ -62,12 +131,12 @@ function Initialize-Debian {
         & $wsl --distribution Debian
     }
     if ($LASTEXITCODE -ne 0) {
-        throw 'Debian-Ersteinrichtung nicht abgeschlossen. Debian im Startmenue oeffnen, Benutzer anlegen und den Starter erneut ausfuehren.'
+        throw $messages.OobeFailed
     }
 
     $uid = & $wsl --distribution Debian --exec /usr/bin/id -u
     if ($LASTEXITCODE -ne 0 -or $uid -isnot [string] -or $uid -notmatch '^[1-9][0-9]*$') {
-        throw 'Debian hat noch keinen regulaeren Standardbenutzer. Die Ersteinrichtung ueber Debian im Startmenue abschliessen.'
+        throw $messages.NoDefaultUser
     }
 }
 
@@ -84,51 +153,56 @@ function Initialize-DebianPackageSet {
     )
     if ($missing.Count -eq 0) { return }
 
-    Write-Information "Fehlende Debian-Pakete: $($missing -join ', ')" -InformationAction Continue
+    Write-Information ($messages.MissingPackages -f ($missing -join ', ')) -InformationAction Continue
     $aptCommand = @('--distribution', 'Debian', '--user', 'root', '--exec', '/usr/bin/env',
         'DEBIAN_FRONTEND=noninteractive', 'NEEDRESTART_MODE=l', 'LC_ALL=C', '/usr/bin/apt-get')
     & $wsl @aptCommand -o APT::Update::Error-Mode=any update
     if ($LASTEXITCODE -ne 0) {
-        throw 'APT-Paketlisten konnten nicht aktualisiert werden. Netzwerk und Debian-Paketquellen pruefen.'
+        throw $messages.AptUpdateFailed
     }
 
     $aptArguments = @('--no-install-recommends', '--no-upgrade', '--no-remove', '--yes', 'install', '--') + $missing
     # --no-upgrade only protects explicitly requested packages, not their dependencies.
     $installPlan = & $wsl @aptCommand --simulate @aptArguments
     if ($LASTEXITCODE -ne 0) {
-        throw 'APT konnte die Installation der fehlenden Debian-Pakete nicht vorbereiten.'
+        throw $messages.AptPlanFailed
     }
     if ($installPlan -match '^Inst \S+ \[[^\]]+\] \(') {
-        throw 'Die Installation wuerde bereits installierte Debian-Pakete aendern. APT-Paketstand ausserhalb des Starters pruefen.'
+        throw $messages.AptChangesInstalled
     }
 
     & $wsl @aptCommand @aptArguments
     if ($LASTEXITCODE -ne 0) {
-        throw 'Installation der fehlenden Debian-Pakete fehlgeschlagen. APT-Ausgabe und Debian-Paketquellen pruefen.'
+        throw $messages.AptInstallFailed
     }
 }
 
 try {
     $wsl = Get-WslExecutable
     if (-not $wsl) {
-        Write-Information 'Microsoft-Anleitung fuer Windows 11 und aktuelles Windows 10: https://learn.microsoft.com/windows/wsl/install' -InformationAction Continue
-        Write-Information 'Mit vorhandenem WinGet alternativ selbst ausfuehren:' -InformationAction Continue
+        Write-Information $messages.WslManualGuide -InformationAction Continue
+        Write-Information $messages.WslWingetHint -InformationAction Continue
         Write-Information 'winget install --id Microsoft.WSL --exact --source winget' -InformationAction Continue
-        Write-Information 'Eine UAC-Abfrage selbst bestaetigen. Falls Windows einen Neustart verlangt, diesen erst nach ausdruecklicher Freigabe manuell ausfuehren.' -InformationAction Continue
-        throw 'wsl.exe fehlt. Nach der manuellen Einrichtung start.ps1 erneut aufrufen.'
+        Write-Information $messages.WslManualUac -InformationAction Continue
+        throw $messages.WslMissing
     }
 
     & $wsl --status >$null 2>$null
     if ($LASTEXITCODE -ne 0) {
-        Write-Information 'WSL ist nicht betriebsbereit. Die Einrichtung ohne Distribution benoetigt Administratorrechte (UAC).' -InformationAction Continue
-        $answer = Read-Host 'Jetzt wsl --install --no-distribution ausfuehren? [j/N]'
-        if ($answer -ne 'j') { throw 'WSL-Einrichtung nicht gestartet.' }
+        Write-Information $messages.WslNeedsUac -InformationAction Continue
+        $answer = Read-Host $messages.WslConfirm
+        if (([string]$answer).Trim() -notin $messages.Yes) { throw $messages.WslNotStarted }
 
-        $install = Start-Process -FilePath $wsl -ArgumentList @('--install', '--no-distribution') -Verb RunAs -Wait -PassThru -ErrorAction Stop
-        if ($install.ExitCode -notin @(0, 3010)) {
-            throw "WSL-Einrichtung fehlgeschlagen (Exitcode $($install.ExitCode)). Windows- und WSL-Updates sowie die Voraussetzungen pruefen."
+        try {
+            $install = Start-Process -FilePath $wsl -ArgumentList @('--install', '--no-distribution') -Verb RunAs -Wait -PassThru -ErrorAction Stop
         }
-        Write-Information 'WSL-Einrichtung beendet. Falls Windows einen Neustart verlangt, diesen erst nach ausdruecklicher Freigabe manuell ausfuehren. Danach start.ps1 erneut aufrufen.' -InformationAction Continue
+        catch {
+            throw $messages.WslUacFailed
+        }
+        if ($install.ExitCode -notin @(0, 3010)) {
+            throw ($messages.WslInstallFailed -f $install.ExitCode)
+        }
+        Write-Information $messages.WslInstallFinished -InformationAction Continue
         exit 0
     }
 
@@ -136,7 +210,7 @@ try {
 
     & $wsl --distribution Debian --exec /usr/bin/true
     if ($LASTEXITCODE -ne 0) {
-        throw 'Debian kann nicht gestartet werden. WSL-Status pruefen und gegebenenfalls die Debian-Ersteinrichtung abschliessen.'
+        throw $messages.DebianStartFailed
     }
 
     $windowsStart = Join-Path $PSScriptRoot 'start.sh'
@@ -151,12 +225,12 @@ try {
         [Console]::OutputEncoding = $previousEncoding
     }
     if ($LASTEXITCODE -ne 0 -or $linuxStart -isnot [string] -or -not $linuxStart.StartsWith('/')) {
-        throw 'start.sh ist in Debian nicht erreichbar. Das Repository auf einem von WSL eingebundenen Laufwerk ablegen.'
+        throw $messages.StartPathFailed
     }
 
     Initialize-DebianPackageSet
 
-    $cliArguments = @()
+    $cliArguments = @('--lang', $language)
     if ($Addon) { $cliArguments += @('--addon', 'CoreDC') }
     if ($Kerberos) { $cliArguments += '--kerberos' }
     if ($Prepare) { $cliArguments += '--prepare' }

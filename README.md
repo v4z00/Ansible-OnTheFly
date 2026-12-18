@@ -1,48 +1,65 @@
 # Ansible On The Fly
 
-Ansible-Läufe ohne dauerhaft eingerichteten Controller. Lizenz: [MIT](LICENSE).
+[English](README.md) | [Deutsch](README.de.md)
+
+Run Ansible without a permanent controller. License: [MIT](LICENSE).
 
 ## Start
 
-- **macOS:** Im Finder den Projektordner öffnen und `Ansible-OnTheFly.command` doppelklicken. Der Starter öffnet sich im Terminal. Für Startoptionen im Terminal `./start.sh` verwenden.
-- **Debian:** Im Terminal `./start.sh` aufrufen. Die Pakete `python3`, `python3-venv` und `openssh-client` bereitstellen.
-- **Windows 10/11:** `.\start.ps1` in PowerShell ab 5.1; der Starter nutzt Debian unter WSL. Die WSL-Einrichtung kann eine UAC-Bestätigung erfordern. Falls Windows einen Neustart verlangt, nach ausdrücklicher Freigabe manuell neu starten und den Starter erneut aufrufen. Bei der Debian-Ersteinrichtung (OOBE) einen regulären Linux-Benutzer anlegen und mit `exit` zum Starter zurückkehren. Fehlen Debian-Pakete, aktualisiert der Starter online die Paketlisten (`apt-get update`), simuliert die Installation und führt `apt-get install` nur aus, wenn keine bereits installierten Pakete geändert oder entfernt würden. Sind alle benötigten Pakete vorhanden, braucht APT keinen Netzzugriff.
+Open the [`main` branch on GitHub](https://github.com/v4z00/Ansible-OnTheFly/tree/main), choose **Code → Download ZIP**, and extract the archive. No Git is needed to download it. Run the commands from the extracted project directory.
 
-Die Shell-Starter benötigen Python 3.11–3.13 mit `venv` und OpenSSH.
+- **macOS:** Double-click `Ansible-OnTheFly.command` in Finder or run `./start.sh` in Terminal. If the files are not executable, run `chmod +x Ansible-OnTheFly.command start.sh` in Terminal.
+- **Debian:** Run `./start.sh` in a terminal. Install the `python3`, `python3-venv`, and `openssh-client` packages.
+- **Windows 10/11:** Run `.\start.ps1` in PowerShell 5.1 or later. The launcher uses Debian under WSL. WSL setup may prompt for UAC approval. If Windows requests a restart, restart manually after explicit approval and run the launcher again. On Debian's first launch, create a regular Linux user and enter `exit` to return to the launcher. If Debian packages are missing, the launcher runs `apt-get update` online, simulates the install, and runs `apt-get install` only if no installed packages would be changed or removed. With all required packages present, APT needs no network access.
 
-Kundendaten wie Hostnamen, Benutzernamen und Kennwörter interaktiv im Wizard eingeben. Keine Kundendaten als Befehlsargumente übergeben oder im Shell-Verlauf hinterlegen. Kennwörter fragt der Wizard ohne Echo ab.
+The shell launchers require Python 3.11–3.13 with `venv` and OpenSSH.
 
-## Vorbereiten und offline starten
+## Language
 
-Mit Internetzugang Code und Runtime für die gewünschte Auswahl vorbereiten. `--prepare` bzw. `-Prepare` beendet den Starter ohne Wizard:
+German (`de`) is the default. Use `--lang en` for English or `--lang de` for German. You can also set `CONTROLLER_LANG=en`. An explicit command-line language takes precedence over the environment variable. Examples:
 
-| Plattform | Vorbereiten mit CoreDC | Offline starten mit CoreDC |
+| Launcher | Example |
+|---|---|
+| Shell, English | `./start.sh --lang en` |
+| Shell, German | `./start.sh --lang de` |
+| Shell, English via the environment | `CONTROLLER_LANG=en ./start.sh` |
+| macOS `.command` in Terminal, English | `./Ansible-OnTheFly.command --lang en` |
+| PowerShell, English | `.\start.ps1 -Lang en` |
+
+Answer English prompts with `yes` or `no` and German prompts with `ja` or `nein`. The final confirmation is exactly `APPLY` in either language. Enter customer data such as hostnames, usernames, and passwords interactively. Keep it out of command-line arguments and shell history. The wizard prompts for passwords without echoing them.
+
+## Prepare and run offline
+
+Use an internet connection to prepare the code and runtime for your selection. `--prepare` or `-Prepare` exits without opening the wizard:
+
+| Platform | Prepare with CoreDC | Run offline with CoreDC |
 |---|---|---|
 | macOS / Debian | `./start.sh --prepare --addon CoreDC` | `./start.sh --addon CoreDC` |
 | Windows | `.\start.ps1 -Prepare -Addon CoreDC` | `.\start.ps1 -Addon CoreDC` |
 
-Ohne CoreDC die Add-on-Option bei beiden Aufrufen weglassen. Für Kerberos bei **beiden** Aufrufen `--kerberos` bzw. `-Kerberos` ergänzen. Zum Offline-Einsatz dieselbe Quellen- und Runtime-Auswahl verwenden und nur `--prepare` bzw. `-Prepare` weglassen.
+To run without CoreDC, omit the add-on option from both commands. For Kerberos, add `--kerberos` or `-Kerberos` to **both** commands. When running offline, use the same source and runtime options and omit `--prepare` or `-Prepare`.
 
-Live wird ausschließlich `main` aus `v4z00/Ansible-Allgm` verwendet, optional ergänzt um `main` aus `v4z00/Windows-Core-DC`. `SHA256SUMS.json` prüft die Integrität des geladenen Stands. Das Manifest stammt aus derselben Quelle und bietet keine unabhängige Signatur.
+Online, the only sources are `main` from `v4z00/Ansible-Allgm` and, optionally, `main` from `v4z00/Windows-Core-DC`. `SHA256SUMS.json` verifies the integrity of the downloaded snapshot. The manifest comes from the same source and provides no independent signature.
 
-Ist GitHub nicht erreichbar, verwendet der Starter je Auswahl den zuletzt geprüften Stand mit passender Runtime aus `~/.local/share/ansible-otf`. Vorbereitung und Lauf brauchen denselben Benutzer-Cache; unter Windows gilt das Home-Verzeichnis in WSL. Offline muss die Verbindung zu den Zielhosts weiterhin verfügbar sein.
+When GitHub is unreachable, the launcher uses the last verified snapshot for the selected add-on set and its matching runtime from `~/.local/share/ansible-otf`. Prepare and run under the same user to share the cache; on Windows, the home directory is inside WSL. Target hosts still need to be reachable when running offline.
 
-## Ziele und Verbindungen
+## Targets and connections
 
-- **Linux per SSH:** Mehrere Hosts (VMs oder LXC), Features 1–8 und Lynis. Hostkey-Fingerprints vorab über einen vertrauenswürdigen Weg prüfen und im Wizard die passende `known_hosts`-Datei angeben (Standard: `~/.ssh/known_hosts`). Der Wizard kopiert sie für den Lauf; unbekannte oder abweichende Hostschlüssel werden abgewiesen. SSH-Hardening erfordert Schlüsselanmeldung; der SSH-Rollback setzt eine echte OpenSSH-Verbindung voraus.
-- **Linux lokal:** `--local` benötigt Linux und Root-Rechte. Unter Windows führt `-Local` den Lauf als Root in Debian unter WSL aus und verändert diese Distribution. Der lokale Modus bietet kein SSH-Hardening und akzeptiert keine Remote-Ziele oder Windows-Add-ons.
-- **Windows per WinRM:** WinRM über HTTPS mit Zertifikatsprüfung und NTLM oder optional Kerberos. Bei eigener Zertifizierungsstelle im Wizard die CA-Datei angeben. Für Kerberos sind ein DNS-FQDN als Ziel, `Benutzer@REALM`, eine passende `krb5.conf` und `kinit` nötig. Zum Aufbau der Kerberos-Runtime werden außerdem ein Compiler, Python- und Kerberos-Header benötigt (Debian: `build-essential`, `python3-dev`, `libkrb5-dev`, `krb5-user` für `kinit`).
-- **CoreDC:** Nur als Erstinstallation auf genau einem Pilot-Domänencontroller. `AllSigned` bleibt wirksam; keine SQLite-Integration. Allgm `main` enthält keinen TANSS-Export. Ein Selfrunner ist nicht eingebettet.
+- **Linux over SSH:** Multiple hosts (VMs or LXC), features 1–8, and Lynis. Verify host key fingerprints through a trusted channel, then give the wizard the corresponding `known_hosts` file (default: `~/.ssh/known_hosts`). The wizard copies it for the run and rejects unknown or mismatched host keys. SSH hardening requires key-based authentication; the SSH rollback requires an actual OpenSSH connection.
+- **Local Linux:** `--local` requires Linux and root privileges. On Windows, `-Local` runs as root in Debian under WSL and changes that distribution. Local mode excludes SSH hardening, remote targets, and Windows add-ons.
+- **Windows over WinRM:** WinRM over HTTPS with certificate validation and NTLM or optional Kerberos. Supply the CA file in the wizard if you use your own CA. Kerberos requires a DNS FQDN for the target, `user@REALM`, a matching `krb5.conf`, and `kinit`. Building the Kerberos runtime also requires a compiler and the Python and Kerberos headers. On Debian, use `build-essential`, `python3-dev`, `libkrb5-dev`, and `krb5-user` for `kinit`.
+- **CoreDC:** First-time installation on exactly one pilot domain controller only. Verify that the target is the intended pilot DC and that the displayed installation paths are unused, then confirm both in the wizard. `AllSigned` remains in effect; there is no SQLite integration.
+- **Other limits:** Allgm `main` has no TANSS export. No self-runner is bundled.
 
-## Vorschau und Grenzen
+## Preview and limits
 
-Die Vorschau kontaktiert die Zielhosts im Ansible-Check-Modus. `--check` bzw. `-Check` beendet den Lauf nach der Vorschau; ihre Aussagekraft hängt von der Check-Mode-Unterstützung der Tasks ab. Zum Anwenden im interaktiven Lauf nach erfolgreicher Vorschau exakt `APPLY` eingeben.
+The preview contacts the targets in Ansible check mode. `--check` or `-Check` exits after the preview, whose coverage depends on each task's check-mode support. To apply changes after a successful interactive preview, enter exactly `APPLY`.
 
-Inventar, Laufdaten und Reports sind temporär; Lynis-Ergebnisse werden im Terminal zusammengefasst. Änderungen können bei einem Fehler teilweise wirksam bleiben. Bei `SIGKILL` oder Stromausfall ist das Aufräumen nicht garantiert.
+Inventory, run data, and reports are temporary; Lynis results are summarized in the terminal. If a run fails, some changes may remain in effect. Cleanup is not guaranteed after `SIGKILL` or power loss.
 
-## Entwicklung
+## Development
 
-Im Projektverzeichnis die Hooks konfigurieren. Für die Manifestgenerierung zuerst die vorgesehenen Änderungen stagen; `--index` liest diesen Stand. Danach das erzeugte Manifest stagen und die Tests mit installiertem `pytest` ausführen:
+Configure the hooks from the project directory. Stage the intended changes before generating the manifest; `--index` reads the staged snapshot. Then stage the generated manifest and run the tests with `pytest` installed:
 
 ```sh
 git config core.hooksPath .githooks

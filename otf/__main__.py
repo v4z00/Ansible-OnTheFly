@@ -10,12 +10,57 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import runtime
+from .i18n import LANGUAGES, language, set_language, tr
+
+
+class _HelpFormatter(argparse.HelpFormatter):
+    def _format_usage(self, usage, actions, groups, prefix):
+        if prefix is None:
+            prefix = tr("Aufruf: ", "usage: ")
+        return super()._format_usage(usage, actions, groups, prefix)
 
 
 class _Parser(argparse.ArgumentParser):
+    def __init__(self):
+        super().__init__(
+            prog="python -B -m otf", allow_abbrev=False, add_help=False, formatter_class=_HelpFormatter,
+        )
+        self._optionals.title = tr("Optionen", "options")
+
     def error(self, message):
         # argparse errors may contain arbitrary user-supplied values.
-        super().error("Ungültige Optionen. Hilfe: python -B -m otf --help")
+        self.fail(tr("Ungültige Optionen.", "Invalid options."))
+
+    def fail(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, tr(
+            "{message} Hilfe: python -B -m otf --help\n",
+            "{message} Help: python -B -m otf --help\n",
+            message=message,
+        ))
+
+
+def _language_options(argv):
+    """Extract the language before argparse handles help or other options."""
+    configured = (os.environ.get("CONTROLLER_LANG") or "de").lower()
+    set_language(configured if configured in LANGUAGES else "de")
+    explicit = None
+    remaining = []
+    arguments = iter(sys.argv[1:] if argv is None else argv)
+    for arg in arguments:
+        if arg == "--":
+            remaining.extend([arg, *arguments])
+            break
+        if arg == "--lang" or arg.startswith("--lang="):
+            value = (next(arguments, "") if arg == "--lang" else arg.partition("=")[2]).lower()
+            if explicit is not None or value not in LANGUAGES:
+                # Use the first valid explicit language for duplicate-option errors.
+                return remaining, False
+            explicit = value
+            set_language(explicit)
+        else:
+            remaining.append(arg)
+    return remaining, explicit is not None or configured in LANGUAGES
 
 
 class _Interrupted(BaseException):
@@ -63,45 +108,67 @@ def _cache_lock(root):
 
 
 def main(argv=None):
+    previous_language = language()
     previous_umask = os.umask(0o077)
-    phase = "Start"
+    phase = "start"
     try:
         with _signals():
+            argv, valid_language = _language_options(argv)
             if not (3, 11) <= sys.version_info[:2] <= (3, 13):
-                print("Python 3.11 bis 3.13 erforderlich.", file=sys.stderr)
+                print(tr("Python 3.11 bis 3.13 erforderlich.", "Python 3.11 to 3.13 is required."), file=sys.stderr)
                 return 2
             from . import wizard
 
-            parser = _Parser(prog="python -B -m otf", allow_abbrev=False)
-            parser.add_argument("--addon", choices=("CoreDC",), action="append", default=[])
-            parser.add_argument("--kerberos", action="store_true", help="Kerberos-Unterstützung installieren")
-            parser.add_argument("--prepare", action="store_true", help="Nur den Cache vorbereiten")
+            parser = _Parser()
+            parser.add_argument("-h", "--help", action="help", help=tr(
+                "Diese Hilfe anzeigen und beenden", "Show this help message and exit",
+            ))
+            parser.add_argument("--lang", choices=LANGUAGES, help=tr(
+                "Sprache für Hilfe und Meldungen; überschreibt CONTROLLER_LANG (Standard: de)",
+                "Language for help and messages; overrides CONTROLLER_LANG (default: de)",
+            ))
+            parser.add_argument("--addon", choices=("CoreDC",), action="append", default=[], help=tr(
+                "Zusätzliches Paket laden", "Load an add-on",
+            ))
+            parser.add_argument("--kerberos", action="store_true", help=tr(
+                "Kerberos-Unterstützung installieren", "Install Kerberos support",
+            ))
+            parser.add_argument("--prepare", action="store_true", help=tr(
+                "Nur den Cache vorbereiten", "Only prepare the cache",
+            ))
             wizard.arguments(parser)
+            if not valid_language:
+                parser.fail(tr(
+                    "--lang nur einmal angeben; für --lang und CONTROLLER_LANG ist de oder en zulässig.",
+                    "Specify --lang only once; --lang and CONTROLLER_LANG accept de or en.",
+                ))
             args = parser.parse_args(argv)
+            args.lang = language()
 
             from . import cache
 
-            phase = "Cache-Zugriff"
+            phase = "cache_access"
             root = Path.home() / ".local" / "share" / "ansible-otf"
 
             def ensure_runtime(code):
                 nonlocal phase
-                phase = "Laufzeit-Vorbereitung"
+                phase = "runtime"
                 venv = runtime.ensure(root, code, args.kerberos)
-                phase = "Quellcode-Cache"
+                phase = "code_cache"
                 return venv
 
             # Keep the verified code and runtime available until the wizard exits.
             with _cache_lock(root):
-                phase = "Quellcode-Cache"
+                phase = "code_cache"
                 code, venv = cache.prepare(root, "main", tuple(args.addon), ensure_runtime)
                 if args.prepare:
                     return 0
 
-                phase = "Wizard"
+                phase = "wizard"
                 ansible_env = {
                     "ANSIBLE_CONFIG": str(venv / runtime.ANSIBLE_CONFIG),
                     "ANSIBLE_COLLECTIONS_PATH": str(venv / "collections"),
+                    "CONTROLLER_LANG": language(),
                 }
                 previous = {name: os.environ.get(name) for name in ansible_env}
                 try:
@@ -114,24 +181,33 @@ def main(argv=None):
                         else:
                             os.environ[name] = value
     except _Interrupted as error:
-        print("Abgebrochen.", file=sys.stderr)
+        print(tr("Abgebrochen.", "Cancelled."), file=sys.stderr)
         return 128 + error.signum
     except KeyboardInterrupt:
-        print("Abgebrochen.", file=sys.stderr)
+        print(tr("Abgebrochen.", "Cancelled."), file=sys.stderr)
         return 130
     except EOFError:
-        print("Eingabe beendet.", file=sys.stderr)
+        print(tr("Eingabe beendet.", "Input closed."), file=sys.stderr)
         return 1
     except Exception:  # noqa: BLE001 - CLI errors must not expose raw exception text.
-        hint = {
-            "Cache-Zugriff": "Eigentümer, private Berechtigungen und freien Speicher im Cache prüfen.",
-            "Quellcode-Cache": "HTTPS-Zugriff auf GitHub, Add-on-Auswahl und Zustand des Code-Caches prüfen.",
-        }.get(phase)
-        message = f"{phase} fehlgeschlagen."
-        print(f"{message} {hint}" if hint else message, file=sys.stderr)
+        messages = {
+            "start": tr("Start fehlgeschlagen.", "Startup failed."),
+            "cache_access": tr(
+                "Cache-Zugriff fehlgeschlagen. Eigentümer, private Berechtigungen und freien Speicher im Cache prüfen.",
+                "Cache access failed. Check the cache owner, private permissions and free space.",
+            ),
+            "runtime": tr("Laufzeit-Vorbereitung fehlgeschlagen.", "Runtime preparation failed."),
+            "code_cache": tr(
+                "Quellcode-Cache fehlgeschlagen. HTTPS-Zugriff auf GitHub, Add-on-Auswahl und Zustand des Code-Caches prüfen.",
+                "Source code cache failed. Check HTTPS access to GitHub, the add-on selection and the code cache.",
+            ),
+            "wizard": tr("Wizard fehlgeschlagen.", "Wizard failed."),
+        }
+        print(messages[phase], file=sys.stderr)
         return 1
     finally:
         os.umask(previous_umask)
+        set_language(previous_language)
 
 
 if __name__ == "__main__":

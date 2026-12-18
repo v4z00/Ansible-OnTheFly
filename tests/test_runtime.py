@@ -14,10 +14,13 @@ from unittest.mock import MagicMock, patch
 
 from otf import __main__ as cli
 from otf import runtime
+from otf.i18n import language, set_language
 
 
 class RuntimeTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(set_language, language())
+        set_language("de")
         temp = self.enterContext(tempfile.TemporaryDirectory())
         self.stderr = self.enterContext(redirect_stderr(io.StringIO()))
         self.root = Path(temp) / "cache"
@@ -156,13 +159,29 @@ class RuntimeTest(unittest.TestCase):
         self.assertFalse(list(self.root.glob("runtimes/*/.venv")))
 
     def test_long_running_step_reports_progress(self):
-        process = MagicMock()
-        process.__enter__.return_value = process
-        process.wait.side_effect = [subprocess.TimeoutExpired("private-value", 30), 0]
-        with patch.object(subprocess, "Popen", return_value=process):
-            runtime._run(["pip"], self.code, {})
-        self.assertIn("Aktueller Schritt läuft noch", self.stderr.getvalue())
-        self.assertNotIn("private-value", self.stderr.getvalue())
+        for lang, expected in (("de", "Aktueller Schritt läuft noch"), ("en", "Current step is still running")):
+            with self.subTest(lang=lang), redirect_stderr(io.StringIO()) as stderr:
+                set_language(lang)
+                process = MagicMock()
+                process.__enter__.return_value = process
+                process.wait.side_effect = [subprocess.TimeoutExpired("private-value", 30), 0]
+                with patch.object(subprocess, "Popen", return_value=process):
+                    runtime._run(["pip"], self.code, {})
+                self.assertIn(expected, stderr.getvalue())
+                self.assertNotIn("private-value", stderr.getvalue())
+
+    def test_english_install_failure_displays_step_and_hint(self):
+        set_language("en")
+        with (
+            patch.object(runtime, "_run", side_effect=subprocess.CalledProcessError(1, ["private-value"])),
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            runtime.ensure(self.root, self.code, False)
+        output = self.stderr.getvalue()
+        self.assertIn("Runtime: Create the Python environment …", output)
+        self.assertIn("Step failed (exit code 1)", output)
+        self.assertIn("Check whether the Python installation includes venv and ensurepip.", output)
+        self.assertNotIn("private-value", output)
 
 
 class CliTest(unittest.TestCase):
@@ -182,6 +201,7 @@ class CliTest(unittest.TestCase):
         self.enterContext(patch.dict(package, cache=self.cache, wizard=self.wizard))
         self.enterContext(patch.object(Path, "home", return_value=self.home))
         self.ensure = self.enterContext(patch.object(runtime, "ensure", return_value=self.venv))
+        self.enterContext(patch.dict(os.environ, CONTROLLER_LANG=""))
 
     @staticmethod
     def arguments(parser: argparse.ArgumentParser):
@@ -205,6 +225,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(venv, self.venv)
         self.assertEqual(os.environ["ANSIBLE_CONFIG"], str(venv / "ansible.cfg"))
         self.assertEqual(os.environ["ANSIBLE_COLLECTIONS_PATH"], str(venv / "collections"))
+        self.assertEqual(os.environ["CONTROLLER_LANG"], language())
         return 7
 
     def test_prepare_uses_main_and_skips_wizard(self):
@@ -214,12 +235,14 @@ class CliTest(unittest.TestCase):
         self.assertIsNone(self.wizard_args)
 
     def test_delegates_wizard_flags_and_status(self):
-        with patch.dict(os.environ, ANSIBLE_CONFIG="before.cfg", ANSIBLE_COLLECTIONS_PATH="before"):
-            self.assertEqual(cli.main(["--local", "--check"]), 7)
+        with patch.dict(os.environ, ANSIBLE_CONFIG="before.cfg", ANSIBLE_COLLECTIONS_PATH="before", CONTROLLER_LANG="de"):
+            self.assertEqual(cli.main(["--local", "--check", "--lang=en"]), 7)
             self.assertEqual(os.environ["ANSIBLE_CONFIG"], "before.cfg")
             self.assertEqual(os.environ["ANSIBLE_COLLECTIONS_PATH"], "before")
+            self.assertEqual(os.environ["CONTROLLER_LANG"], "de")
         self.assertTrue(self.wizard_args.local)
         self.assertTrue(self.wizard_args.check)
+        self.assertEqual(self.wizard_args.lang, "en")
         self.ensure.assert_called_once_with(self.root, self.code, False)
 
     def test_branch_options_are_rejected_without_using_cache(self):
@@ -236,6 +259,60 @@ class CliTest(unittest.TestCase):
                 self.assertNotIn("private-value", stderr.getvalue())
         self.assertFalse(self.root.exists())
 
+    def test_language_priority_for_help(self):
+        for configured, argv, expected in (
+            (None, ["--help"], "de"),
+            ("en", ["--help"], "en"),
+            ("EN", ["--help"], "en"),
+            ("en", ["--lang", "de", "--help"], "de"),
+            ("en", ["--lang", "DE", "--help"], "de"),
+            ("de", ["--help", "--lang=en"], "en"),
+            ("invalid", ["--help", "--lang", "en"], "en"),
+        ):
+            with (
+                self.subTest(configured=configured, argv=argv),
+                patch.dict(os.environ),
+                redirect_stdout(io.StringIO()) as stdout,
+                self.assertRaises(SystemExit) as caught,
+            ):
+                if configured is None:
+                    os.environ.pop("CONTROLLER_LANG", None)
+                else:
+                    os.environ["CONTROLLER_LANG"] = configured
+                cli.main(argv)
+            self.assertEqual(caught.exception.code, 0)
+            self.assertIn("--lang {de,en}", stdout.getvalue())
+            if expected == "de":
+                self.assertIn("Aufruf:", stdout.getvalue())
+                self.assertIn("Optionen:", stdout.getvalue())
+                self.assertIn("Nur den Cache vorbereiten", stdout.getvalue())
+            else:
+                self.assertIn("usage:", stdout.getvalue())
+                self.assertIn("options:", stdout.getvalue())
+                self.assertIn("Only prepare the cache", stdout.getvalue())
+        self.assertFalse(self.root.exists())
+
+    def test_invalid_language_and_cli_errors_do_not_echo_inputs(self):
+        for configured, argv, expected in (
+            ("private-value", ["--help"], "ist de oder en zulässig"),
+            ("de", ["--help", "--lang=private-value"], "ist de oder en zulässig"),
+            ("en", ["--lang"], "accept de or en"),
+            ("en", ["--lang=en", "--lang", "de"], "only once"),
+            ("en", ["--addon", "private-value"], "Invalid options."),
+            ("de", ["--addon", "private-value"], "Ungültige Optionen."),
+        ):
+            with (
+                self.subTest(configured=configured, argv=argv),
+                patch.dict(os.environ, CONTROLLER_LANG=configured),
+                redirect_stderr(io.StringIO()) as stderr,
+                self.assertRaises(SystemExit) as caught,
+            ):
+                cli.main(argv)
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn(expected, stderr.getvalue())
+            self.assertNotIn("private-value", stderr.getvalue())
+        self.assertFalse(self.root.exists())
+
     def test_signal_aborts_and_releases_lock(self):
         for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             with self.subTest(signal=signum), redirect_stderr(io.StringIO()) as stderr:
@@ -247,9 +324,13 @@ class CliTest(unittest.TestCase):
 
     def test_dependency_failure_does_not_expose_exception(self):
         self.ensure.side_effect = subprocess.CalledProcessError(1, ["pip", "private-value"])
-        with redirect_stderr(io.StringIO()) as stderr:
-            self.assertEqual(cli.main(["--prepare"]), 1)
-        self.assertEqual(stderr.getvalue(), "Laufzeit-Vorbereitung fehlgeschlagen.\n")
+        for lang, expected in (
+            ("de", "Laufzeit-Vorbereitung fehlgeschlagen.\n"),
+            ("en", "Runtime preparation failed.\n"),
+        ):
+            with self.subTest(lang=lang), redirect_stderr(io.StringIO()) as stderr:
+                self.assertEqual(cli.main(["--prepare", "--lang", lang]), 1)
+                self.assertEqual(stderr.getvalue(), expected)
 
 
 if __name__ == "__main__":

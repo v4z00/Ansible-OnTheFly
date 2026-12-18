@@ -18,6 +18,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, build_opener
 
+from .i18n import tr
+
 _REPOS = {"Allgm": "Ansible-Allgm", "CoreDC": "Windows-Core-DC"}
 _MANIFEST = "SHA256SUMS.json"
 _DESCRIPTOR = "controller-addon.json"
@@ -426,7 +428,7 @@ def prepare(root: Path, branch: str, addons: tuple[str, ...],
         except _Unavailable:
             if active is None:
                 raise
-            return _result(active, ready(active / "tree"), installed, "offline geprüft")
+            return _result(active, ready(active / "tree"), installed, tr("offline geprüft", "verified offline"))
 
         try:
             runtime = ready(candidate / "tree")
@@ -435,11 +437,17 @@ def prepare(root: Path, branch: str, addons: tuple[str, ...],
                 raise
             _verify(candidate, names)
             installed = _verify(active, names)
-            return _result(active, ready(active / "tree"), installed, "geprüfter Stand nach Runtime-Fehler")
+            return _result(active, ready(active / "tree"), installed, tr(
+                "geprüfter Stand nach Runtime-Fehler",
+                "using verified code after a runtime failure",
+            ))
         if candidate != active:
             _verify(candidate, names)
             _activate(slot, candidate)
-        return _result(candidate, runtime, sources, "aktiviert" if candidate != active else "aktuell und geprüft")
+            status = tr("aktiviert", "activated")
+        else:
+            status = tr("aktuell und geprüft", "up to date and verified")
+        return _result(candidate, runtime, sources, status)
     except (OSError, ValueError, tarfile.TarError, EOFError, zlib.error, HTTPException,
             subprocess.CalledProcessError) as error:
         raise RuntimeError(f"Ansible-Code-Cache konnte nicht vorbereitet werden: {error}") from error

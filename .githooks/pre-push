@@ -1,12 +1,98 @@
 #!/bin/sh
 set -eu
+export GIT_NO_REPLACE_OBJECTS=1
 
-while read -r local_ref local_oid remote_ref _remote_oid; do
-    if [ "$local_ref" != refs/heads/main ] || [ "$remote_ref" != refs/heads/main ]; then
-        printf '%s\n' 'Ansible-OnTheFly: only main can be pushed to main.' >&2
-        exit 1
-    fi
+reject() {
+    printf 'Ansible-OnTheFly: %s\n' "$1" >&2
+    exit 1
+}
 
-    manifest_tool=$(git cat-file blob "$local_oid:manifest.py")
-    "${PYTHON:-python3}" -I -c "$manifest_tool" check --commit "$local_oid" </dev/null
+release_commit() {
+    "${PYTHON:-python3}" -I - "$1" "$2" <<'PYTHON'
+import json
+import re
+import subprocess
+import sys
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate release metadata key")
+    return obj
+
+
+ref, oid = sys.argv[1:]
+number = r"(?:0|[1-9][0-9]*)"
+if not re.fullmatch(rf"refs/tags/v{number}\.{number}\.{number}", ref):
+    sys.exit("Ansible-OnTheFly: release tags must use vX.Y.Z.")
+tag = ref.removeprefix("refs/tags/")
+
+try:
+    main = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "refs/heads/main^{commit}"]
+    ).strip()
+    raw = subprocess.check_output(["git", "cat-file", "tag", oid])
+    header, _, body = raw.partition(b"\n\n")
+    fields = header.splitlines()
+    if (
+        len(fields) != 4
+        or fields[:3] != [b"object " + main, b"type commit", b"tag " + tag.encode("ascii")]
+        or not fields[3].startswith(b"tagger ")
+    ):
+        raise ValueError("release tag must name the current main commit and match its ref")
+
+    message, signature, armor = body.partition(b"-----BEGIN SSH SIGNATURE-----\n")
+    if not signature or not message.endswith(b"\n") or not re.fullmatch(
+        rb"(?:[A-Za-z0-9+/=]+\n)+-----END SSH SIGNATURE-----\n?", armor
+    ):
+        raise ValueError("release tag must have an SSH signature")
+    expected = {
+        "schema": "ansible-controller-release-v1",
+        "module": "OnTheFly",
+        "origin": "https://github.com/v4z00/ansible-onthefly.git",
+        "channel": "stable",
+        "tag": tag,
+    }
+    if json.loads(message, object_pairs_hook=unique) != expected:
+        raise ValueError("unexpected signed release metadata")
+except (ValueError, subprocess.CalledProcessError) as error:
+    sys.exit(f"Ansible-OnTheFly: {error}")
+
+print(main.decode("ascii"))
+PYTHON
+}
+
+# `git -c` options passed to the push are inherited by Git commands in this hook.
+command_scope=$(printf 'command\t')
+
+while read -r local_ref local_oid remote_ref remote_oid; do
+    case "$local_ref:$remote_ref" in
+        refs/heads/main:refs/heads/main)
+            commit=$local_oid
+            ;;
+        refs/tags/*:refs/tags/*)
+            [ "$local_ref" = "$remote_ref" ] || reject 'release refs must match.'
+            case "$remote_oid" in
+                ''|*[!0]*) reject 'existing release tags cannot be changed.' ;;
+            esac
+
+            commit=$(release_commit "$local_ref" "$local_oid")
+            signers=$(git config --get --path --show-scope gpg.ssh.allowedSignersFile) ||
+                reject 'pass -c gpg.ssh.allowedSignersFile=<path> to git.'
+            case "$signers" in
+                "$command_scope"*) signers=${signers#"$command_scope"} ;;
+                *) reject 'pass -c gpg.ssh.allowedSignersFile=<path> to git.' ;;
+            esac
+            [ -s "$signers" ] || reject 'the allowed signers file is missing or empty.'
+            git -c "gpg.ssh.allowedSignersFile=$signers" -c gpg.minTrustLevel=fully \
+                -c gpg.ssh.program=ssh-keygen verify-tag "$local_oid" </dev/null
+            ;;
+        *)
+            reject 'only main can be pushed to main; new signed stable tags may be added.'
+            ;;
+    esac
+
+    manifest_tool=$(git cat-file blob "$commit:manifest.py")
+    "${PYTHON:-python3}" -I -c "$manifest_tool" check --commit "$commit" </dev/null
 done

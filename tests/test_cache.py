@@ -7,10 +7,12 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 from otf import cache
+from otf.i18n import language, set_language
 
 _OWNER = "v4z00"
 _BASE = "Ansible-Allgm"
@@ -148,6 +150,26 @@ class CacheTests(unittest.TestCase):
             f"https://api.github.com/repos/{_OWNER}/{_BASE}/git/ref/heads/main",
             timeout=4, limit=16 * 1024,
         )
+
+    def test_cache_statuses_are_translated_without_changing_generation(self):
+        self.addCleanup(set_language, language())
+        set_language("de")
+        with redirect_stderr(io.StringIO()) as stderr:
+            active = self.prepare()
+        self.assertIn("aktiviert: Allgm 1.0 (111111111111)", stderr.getvalue())
+
+        set_language("en")
+        with redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(self.prepare(), active)
+            self.offline = True
+            self.assertEqual(self.prepare(), active)
+            self.offline = False
+            self.update()
+            self.ready.side_effect = [subprocess.CalledProcessError(1, ["runtime"]), self.venv]
+            self.assertEqual(self.prepare(), active)
+
+        for status in ("up to date and verified", "verified offline", "using verified code after a runtime failure"):
+            self.assertIn(f"{status}: Allgm 1.0 (111111111111)", stderr.getvalue())
 
     def test_offline_cache_is_specific_to_addon_selection(self):
         code, _ = self.prepare()

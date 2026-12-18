@@ -19,6 +19,29 @@ for candidate in "${python_candidates[@]}"; do
     fi
 done
 
-printf '%s\n' 'Ansible-OnTheFly braucht Python 3.11, 3.12 oder 3.13.' \
-    'Debian: python3 und python3-venv bereitstellen. macOS mit Homebrew: brew install python@3.13.' >&2
+# Only read the language here, when Python is unavailable to parse the arguments.
+language=${CONTROLLER_LANG:-de}
+while (( $# )); do
+    case "$1" in
+        --lang)
+            shift
+            (( $# )) || break
+            language=$1
+            ;;
+        --lang=*) language=${1#*=} ;;
+        --) break ;;
+    esac
+    shift
+done
+
+case "$language" in
+    [eE][nN])
+        printf '%s\n' 'Ansible-OnTheFly requires Python 3.11, 3.12 or 3.13.' \
+            'Debian: install python3 and python3-venv. macOS with Homebrew: brew install python@3.13.' >&2
+        ;;
+    *)
+        printf '%s\n' 'Ansible-OnTheFly braucht Python 3.11, 3.12 oder 3.13.' \
+            'Debian: python3 und python3-venv bereitstellen. macOS mit Homebrew: brew install python@3.13.' >&2
+        ;;
+esac
 exit 1
