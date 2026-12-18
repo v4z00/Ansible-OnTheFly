@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+while read -r local_ref local_oid remote_ref _remote_oid; do
+    if [ "$local_ref" != refs/heads/main ] || [ "$remote_ref" != refs/heads/main ]; then
+        printf '%s\n' 'Ansible-OnTheFly: only main can be pushed to main.' >&2
+        exit 1
+    fi
+
+    manifest_tool=$(git cat-file blob "$local_oid:manifest.py")
+    "${PYTHON:-python3}" -I -c "$manifest_tool" check --commit "$local_oid" </dev/null
+done

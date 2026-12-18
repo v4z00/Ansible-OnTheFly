@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A pull request's synthetic merge commit has no manifest of its own.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check committed manifest
+        run: python manifest.py check --commit HEAD
+
+      - name: ShellCheck
+        run: |
+          test -x Ansible-OnTheFly.command
+          test -x start.sh
+          test -x .githooks/pre-commit
+          test -x .githooks/pre-push
+          shellcheck Ansible-OnTheFly.command start.sh .githooks/pre-commit .githooks/pre-push
+
+      - name: Install Python test tools
+        run: python -m pip install pytest ruff
+
+      - name: Ruff
+        run: ruff check .
+
+      - name: PowerShell parser and PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $scriptPath = (Resolve-Path -LiteralPath 'start.ps1').Path
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+              $scriptPath, [ref]$tokens, [ref]$parseErrors
+          )
+          if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw 'start.ps1 failed PowerShell parsing.'
+          }
+
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0
+          # The interactive starter intentionally writes setup prompts to the host.
+          $findings = Invoke-ScriptAnalyzer -Path $scriptPath -Severity Error,Warning `
+              -ExcludeRule PSAvoidUsingWriteHost
+          if ($findings) {
+              $findings | Format-Table -AutoSize
+              throw 'start.ps1 failed PSScriptAnalyzer.'
+          }
+
+      - name: pytest
+        run: python -m pytest

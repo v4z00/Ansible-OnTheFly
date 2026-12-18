@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+if [ "$(git symbolic-ref --quiet HEAD)" != refs/heads/main ]; then
+    printf '%s\n' 'Ansible-OnTheFly: commits are allowed only on main.' >&2
+    exit 1
+fi
+
+manifest_tool=$(git cat-file blob :manifest.py)
+exec "${PYTHON:-python3}" -I -c "$manifest_tool" check --index

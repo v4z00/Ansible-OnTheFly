@@ -1,0 +1,94 @@
+{
+  "files": {
+    ".gitattributes": {
+      "mode": "0644",
+      "sha256": "a22f597aeca70691cb9682f23e09c3ffc3cc9f2d7429ad36d90d4c910f729238"
+    },
+    ".githooks/pre-commit": {
+      "mode": "0755",
+      "sha256": "cb6e9fdc119c71fe333964db01939d2b42b114fa6e8b30c19740c05a8c025fa2"
+    },
+    ".githooks/pre-push": {
+      "mode": "0755",
+      "sha256": "daf8ece9f93a9a9bb883849dfea23fae0eb8fc83c8657a63678d0cf0dae7a90a"
+    },
+    ".github/workflows/ci.yml": {
+      "mode": "0644",
+      "sha256": "0ba22d3a887ec321232835f6a4108cdec978f7ff33fdb5eb183074cc4bf49da8"
+    },
+    ".gitignore": {
+      "mode": "0644",
+      "sha256": "44155b4fc1ed357caee2cfaf4e587a44266f875d060e046462815bd8a7270e91"
+    },
+    "Ansible-OnTheFly.command": {
+      "mode": "0755",
+      "sha256": "1266c9bdccfa78224257fc9a2d7a1d08cbe5a1f9e72b894e166b8ebfa81d2d06"
+    },
+    "LICENSE": {
+      "mode": "0644",
+      "sha256": "05fc5c2cb768e145ac6e8a5a170e73e97ac86acb6d66e03431f620be701d0829"
+    },
+    "README.md": {
+      "mode": "0644",
+      "sha256": "1fdc00b6400f29cee4ef25e8cff2ffcd67cafbb4df0f0dc52ae018f21f15954a"
+    },
+    "manifest.py": {
+      "mode": "0644",
+      "sha256": "7a095ff568da445d3fc8cc2b1bb119f228c948d069f8a47c293394adde7bb7d6"
+    },
+    "otf/__init__.py": {
+      "mode": "0644",
+      "sha256": "e10e5b025913e81b64443134497e5d9f62686bbeba4f04ab5b0407fe79ab1318"
+    },
+    "otf/__main__.py": {
+      "mode": "0644",
+      "sha256": "b68e67162a35191635ab5c62973a0bf1cdd432429fb514df66320eb741d60eca"
+    },
+    "otf/cache.py": {
+      "mode": "0644",
+      "sha256": "07faffa551d4c371145645576f67d54644bcaf9b0722fba933ff6382c3a4cda3"
+    },
+    "otf/runner.py": {
+      "mode": "0644",
+      "sha256": "16aef31cf83aede2e90be13397a6918186642846ad45dfb51099f2a40a0d3fb9"
+    },
+    "otf/runtime.py": {
+      "mode": "0644",
+      "sha256": "d80d21674b0d6b118d8906e2c4b8ec9f98f3a999781f83c1291170c9d7ea8daa"
+    },
+    "otf/wizard.py": {
+      "mode": "0644",
+      "sha256": "284018f646c61b9bc4fef33d747e8535f0cb8cd4512acd880dcee9f232440bc9"
+    },
+    "start.ps1": {
+      "mode": "0644",
+      "sha256": "142ca0302ee4d0fc8e0756bace8dacb7c26f984044afdee6ccaa5e23192815d3"
+    },
+    "start.sh": {
+      "mode": "0755",
+      "sha256": "4f592692e71e065a2d2c2d743cc7751ac7aca37d349733bf2ee4f81128e1cc28"
+    },
+    "tests/test_cache.py": {
+      "mode": "0644",
+      "sha256": "088d66981a8a518708c9a977b1e011f42fa53078d21b931bba358b2c6043549e"
+    },
+    "tests/test_manifest.py": {
+      "mode": "0644",
+      "sha256": "8d0e1b650a0b25f41ee0d56dddebf17803a082b0aa3aa042c27b87fc88083c22"
+    },
+    "tests/test_runtime.py": {
+      "mode": "0644",
+      "sha256": "384b500e9629859f7e92b12a7ee4228e4199cdc7ef1ef2ac1b76dc5b2e63acd6"
+    },
+    "tests/test_starters.py": {
+      "mode": "0644",
+      "sha256": "49f96fafc9a3d3aadf0c6a4ab0eb648132dffbbc25389653c1a2ef63ed88bad4"
+    },
+    "tests/test_wizard.py": {
+      "mode": "0644",
+      "sha256": "c6667f195f7a37515b3c39bf9b24b2aa26d5f4048866739038418bed8be47eb7"
+    }
+  },
+  "profile": "OnTheFly",
+  "schema": 1
+}
