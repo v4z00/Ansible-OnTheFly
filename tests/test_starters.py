@@ -9,7 +9,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PWSH = shutil.which("pwsh")
 BASE_PACKAGES = {
-    "ca-certificates", "git", "python3", "python3-venv", "openssh-client", "rsync", "jq",
+    "ca-certificates",
+    "git",
+    "python3",
+    "python3-venv",
+    "openssh-client",
+    "rsync",
+    "jq",
 }
 KERBEROS_PACKAGES = {"build-essential", "python3-dev", "libkrb5-dev", "krb5-user"}
 
@@ -120,7 +126,10 @@ class PowerShellParserTests(unittest.TestCase):
     def test_actual_parser(self):
         result = subprocess.run(
             [
-                PWSH, "-NoProfile", "-NonInteractive", "-Command",
+                PWSH,
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
                 """
 $tokens = $errors = $null
 $null = [System.Management.Automation.Language.Parser]::ParseFile(
@@ -194,7 +203,7 @@ else:
 """
 
 POWERSHELL_TEST_DRIVER = r"""
-param([switch] $WithArguments, [string] $Lang)
+param([switch] $WithArguments, [string] $Lang, [string] $Channel, [switch] $UnverifiedMain)
 
 # Change only the OS-specific executable lookup. The WSL calls then reach a
 # private native stub, even on a host with WSL installed.
@@ -235,6 +244,8 @@ if ($WithArguments) {
     $starterArguments = @{ Addon = 'coredc'; Kerberos = $true; Check = $true; Prepare = $true; Local = $true }
 }
 if ($PSBoundParameters.ContainsKey('Lang')) { $starterArguments.Lang = $Lang }
+if ($PSBoundParameters.ContainsKey('Channel')) { $starterArguments.Channel = $Channel }
+if ($UnverifiedMain) { $starterArguments.UnverifiedMain = $true }
 $PSNativeCommandArgumentPassing = 'Legacy'
 & $testStarter @starterArguments
 exit $LASTEXITCODE
@@ -255,10 +266,14 @@ class WindowsStarterTests(unittest.TestCase):
         self.driver.write_text(POWERSHELL_TEST_DRIVER, encoding="utf-8")
         self.expected_linux_path = "/mnt/c/Repo ä ' & $value [x]/start.sh"
 
-    def start(self, with_arguments=False, lang=None, **settings):
+    def start(self, with_arguments=False, lang=None, channel=None, unverified_main=False, **settings):
         options = ["-WithArguments"] if with_arguments else []
         if lang is not None:
             options.extend(["-Lang", lang])
+        if channel is not None:
+            options.extend(["-Channel", channel])
+        if unverified_main:
+            options.append("-UnverifiedMain")
         result = subprocess.run(
             [PWSH, "-NoProfile", "-NonInteractive", "-File", str(self.driver), *options],
             env={
@@ -308,7 +323,10 @@ class WindowsStarterTests(unittest.TestCase):
 
     def test_english_uac_prompt_accepts_english_confirmation(self):
         result, calls = self.start(
-            lang="EN", CONTROLLER_LANG="de", OTF_FAKE_STATUS="1", OTF_FAKE_CONFIRM="YES",
+            lang="EN",
+            CONTROLLER_LANG="de",
+            OTF_FAKE_STATUS="1",
+            OTF_FAKE_CONFIRM="YES",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls, [["--status"]])
@@ -326,30 +344,63 @@ class WindowsStarterTests(unittest.TestCase):
     def test_fresh_debian_install_has_interactive_oobe(self):
         result, calls = self.start(OTF_FAKE_NEW="1", OTF_FAKE_MISSING="git python3-venv jq")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[:7], [
-            ["--status"],
-            ["--list", "--quiet"],
-            ["--install", "--distribution", "Debian", "--no-launch"],
-            ["--list", "--quiet"],
-            ["--distribution", "Debian"],
-            ["--distribution", "Debian", "--exec", "/usr/bin/id", "-u"],
-            ["--distribution", "Debian", "--exec", "/usr/bin/true"],
-        ])
+        self.assertEqual(
+            calls[:7],
+            [
+                ["--status"],
+                ["--list", "--quiet"],
+                ["--install", "--distribution", "Debian", "--no-launch"],
+                ["--list", "--quiet"],
+                ["--distribution", "Debian"],
+                ["--distribution", "Debian", "--exec", "/usr/bin/id", "-u"],
+                ["--distribution", "Debian", "--exec", "/usr/bin/true"],
+            ],
+        )
         self.assertIn("Linux-Benutzer", result.stdout)
         self.assertEqual(calls[-4][-1], "update")
         self.assertIn("--simulate", calls[-3])
         self.assertEqual(calls[-2][-3:], ["git", "python3-venv", "jq"])
         self.assertEqual(
-            calls[-1][:5], ["--distribution", "Debian", "--exec", "/bin/bash", "--"],
+            calls[-1][:5],
+            ["--distribution", "Debian", "--exec", "/bin/bash", "--"],
         )
-        self.assertEqual(calls[-1][-2:], ["--lang", "de"])
+        self.assertEqual(calls[-1][-4:], ["--lang", "de", "--channel", "stable"])
 
     def test_english_environment_localizes_debian_setup_and_reaches_python(self):
         result, calls = self.start(CONTROLLER_LANG="EN", OTF_FAKE_NEW="1", OTF_FAKE_MISSING="jq")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Create a Linux user and choose a password.", result.stdout)
         self.assertIn("Missing Debian packages: jq", result.stdout)
-        self.assertEqual(calls[-1][-2:], ["--lang", "en"])
+        self.assertEqual(calls[-1][-4:], ["--lang", "en", "--channel", "stable"])
+
+    def test_explicit_staging_channel_is_normalized_and_forwarded(self):
+        result, calls = self.start(channel="STAGING")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls[-1][-4:], ["--lang", "de", "--channel", "staging"])
+
+    def test_unverified_main_is_forwarded_without_a_channel(self):
+        result, calls = self.start(unverified_main=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls[-1][-3:], ["--lang", "de", "--unverified-main"])
+        self.assertNotIn("--channel", calls[-1])
+
+    def test_conflicting_release_options_fail_before_wsl(self):
+        for channel, lang, message in (
+            ("stable", "de", "koennen nicht gemeinsam"),
+            ("staging", "en", "cannot be used together"),
+        ):
+            with self.subTest(channel=channel, lang=lang):
+                result, calls = self.start(
+                    lang=lang,
+                    channel=channel,
+                    unverified_main=True,
+                    OTF_FAKE_STATUS="1",
+                    OTF_FAKE_CONFIRM="y" if lang == "en" else "j",
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse(self.uac_log.exists())
 
     def test_native_paths_arguments_and_return_code(self):
         result, calls = self.start(
@@ -361,14 +412,31 @@ class WindowsStarterTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 23, result.stderr)
         self.assertIn(
-            ["--distribution", "Debian", "--exec", "/usr/bin/wslpath", "-a", "-u",
-             str(self.directory / "start.sh")],
+            ["--distribution", "Debian", "--exec", "/usr/bin/wslpath", "-a", "-u", str(self.directory / "start.sh")],
             calls,
         )
         self.assertEqual(
             calls[-1],
-            ["--distribution", "Debian", "--user", "root", "--exec", "/bin/bash", "--", self.expected_linux_path,
-             "--lang", "de", "--addon", "CoreDC", "--kerberos", "--prepare", "--check", "--local"],
+            [
+                "--distribution",
+                "Debian",
+                "--user",
+                "root",
+                "--exec",
+                "/bin/bash",
+                "--",
+                self.expected_linux_path,
+                "--lang",
+                "de",
+                "--channel",
+                "stable",
+                "--addon",
+                "CoreDC",
+                "--kerberos",
+                "--prepare",
+                "--check",
+                "--local",
+            ],
         )
         self.assertEqual(
             {call[-1] for call in calls if "/usr/bin/dpkg-query" in call},
@@ -381,18 +449,35 @@ class WindowsStarterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         apt_calls = [call for call in calls if "/usr/bin/apt-get" in call]
         prefix = [
-            "--distribution", "Debian", "--user", "root", "--exec", "/usr/bin/env",
-            "DEBIAN_FRONTEND=noninteractive", "NEEDRESTART_MODE=l", "LC_ALL=C", "/usr/bin/apt-get",
+            "--distribution",
+            "Debian",
+            "--user",
+            "root",
+            "--exec",
+            "/usr/bin/env",
+            "DEBIAN_FRONTEND=noninteractive",
+            "NEEDRESTART_MODE=l",
+            "LC_ALL=C",
+            "/usr/bin/apt-get",
         ]
         install = [
-            "--no-install-recommends", "--no-upgrade", "--no-remove", "--yes", "install", "--",
-            "jq", "libkrb5-dev",
+            "--no-install-recommends",
+            "--no-upgrade",
+            "--no-remove",
+            "--yes",
+            "install",
+            "--",
+            "jq",
+            "libkrb5-dev",
         ]
-        self.assertEqual(apt_calls, [
-            prefix + ["-o", "APT::Update::Error-Mode=any", "update"],
-            prefix + ["--simulate"] + install,
-            prefix + install,
-        ])
+        self.assertEqual(
+            apt_calls,
+            [
+                prefix + ["-o", "APT::Update::Error-Mode=any", "update"],
+                prefix + ["--simulate"] + install,
+                prefix + install,
+            ],
+        )
         self.assertEqual(calls[-1][5], "/bin/bash")
 
     def test_apt_update_failure_does_not_install_or_start_runner(self):
@@ -420,7 +505,8 @@ class WindowsStarterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Installation der fehlenden Debian-Pakete fehlgeschlagen", result.stderr)
         self.assertEqual(
-            {call[-1] for call in calls if "/usr/bin/dpkg-query" in call}, BASE_PACKAGES,
+            {call[-1] for call in calls if "/usr/bin/dpkg-query" in call},
+            BASE_PACKAGES,
         )
         self.assertFalse(any("/bin/bash" in call for call in calls))
 

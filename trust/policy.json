@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "modules": {
+    "Allgm": {
+      "origin": "https://github.com/v4z00/ansible-allgm.git",
+      "stable": {
+        "principal": "allgm-stable",
+        "minimum": "v1.1.10"
+      },
+      "staging": {
+        "principal": "allgm-staging",
+        "minimum": "staging/v1.1.9-test.4"
+      }
+    },
+    "CoreDC": {
+      "origin": "https://github.com/v4z00/windows-core-dc.git",
+      "stable": {
+        "principal": "coredc-stable",
+        "minimum": "v0.1.15"
+      },
+      "staging": {
+        "principal": "coredc-staging",
+        "minimum": "staging/v0.1.13-test.3"
+      }
+    }
+  }
+}

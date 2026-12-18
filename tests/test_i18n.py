@@ -39,9 +39,7 @@ class TranslationTests(unittest.TestCase):
         for path in sorted(package.rglob("*.py")):
             source = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(source):
-                if not (
-                    isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "tr"
-                ):
+                if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "tr"):
                     continue
                 # Plain labels can come from static tables; only calls with values format a template.
                 literal_pair = len(node.args) == 2 and all(isinstance(arg, ast.Constant) for arg in node.args)

@@ -1,65 +1,100 @@
 # Ansible On The Fly
 
-[English](README.md) | [Deutsch](README.de.md)
+[Deutsch](README.md) | [English](README.en.md)
 
-Run Ansible without a permanent controller. License: [MIT](LICENSE).
+Ansible-Läufe ohne dauerhaft eingerichteten Controller. Lizenz: [MIT](LICENSE).
 
 ## Start
 
-Open the [`main` branch on GitHub](https://github.com/v4z00/Ansible-OnTheFly/tree/main), choose **Code → Download ZIP**, and extract the archive. No Git is needed to download it. Run the commands from the extracted project directory.
+Auf [GitHub](https://github.com/v4z00/Ansible-OnTheFly/tree/main) den Branch `main` öffnen, **Code → Download ZIP** wählen und das Archiv entpacken. Zum Herunterladen ist kein Git nötig. Die Befehle im entpackten Projektordner ausführen.
 
-- **macOS:** Double-click `Ansible-OnTheFly.command` in Finder or run `./start.sh` in Terminal. If the files are not executable, run `chmod +x Ansible-OnTheFly.command start.sh` in Terminal.
-- **Debian:** Run `./start.sh` in a terminal. Install the `python3`, `python3-venv`, and `openssh-client` packages.
-- **Windows 10/11:** Run `.\start.ps1` in PowerShell 5.1 or later. The launcher uses Debian under WSL. WSL setup may prompt for UAC approval. If Windows requests a restart, restart manually after explicit approval and run the launcher again. On Debian's first launch, create a regular Linux user and enter `exit` to return to the launcher. If Debian packages are missing, the launcher runs `apt-get update` online, simulates the install, and runs `apt-get install` only if no installed packages would be changed or removed. With all required packages present, APT needs no network access.
+- **macOS:** `Ansible-OnTheFly.command` im Finder doppelklicken oder `./start.sh` im Terminal ausführen. Fehlen die Ausführungsrechte, im Terminal `chmod +x Ansible-OnTheFly.command start.sh` ausführen.
+- **Debian:** `./start.sh` im Terminal ausführen. Die Pakete `python3`, `python3-venv`, `openssh-client` und `git` bereitstellen.
+- **Windows 10/11:** `.\start.ps1` in PowerShell ab 5.1 ausführen. Der Starter nutzt Debian unter WSL. Die WSL-Einrichtung kann eine UAC-Bestätigung erfordern. Falls Windows einen Neustart verlangt, nach ausdrücklicher Freigabe manuell neu starten und den Starter erneut aufrufen. Bei der Debian-Ersteinrichtung (OOBE) einen regulären Linux-Benutzer anlegen und mit `exit` zum Starter zurückkehren. Fehlen Debian-Pakete, aktualisiert der Starter online die Paketlisten (`apt-get update`), simuliert die Installation und führt `apt-get install` nur aus, wenn keine bereits installierten Pakete geändert oder entfernt würden. Sind alle benötigten Pakete vorhanden, braucht APT keinen Netzzugriff.
 
-The shell launchers require Python 3.11–3.13 with `venv` and OpenSSH.
+Die Shell-Starter benötigen Python 3.11–3.13 mit `venv` und OpenSSH. Für signierte Quellen sind `ssh-keygen` mit Unterstützung für `-Y verify` und Git erforderlich. Git bindet das Manifest an den signierten Commit; zum ZIP-Download des Starters ist es weiterhin nicht nötig.
 
-## Language
+## Sprache
 
-German (`de`) is the default. Use `--lang en` for English or `--lang de` for German. You can also set `CONTROLLER_LANG=en`. An explicit command-line language takes precedence over the environment variable. Examples:
+Deutsch (`de`) ist der Standard. `--lang en` wählt Englisch, `--lang de` Deutsch. Alternativ `CONTROLLER_LANG=en` setzen. Eine explizite Kommandozeilenoption hat Vorrang vor der Umgebungsvariable. Beispiele:
 
-| Launcher | Example |
+| Startweg | Beispiel |
 |---|---|
-| Shell, English | `./start.sh --lang en` |
-| Shell, German | `./start.sh --lang de` |
-| Shell, English via the environment | `CONTROLLER_LANG=en ./start.sh` |
-| macOS `.command` in Terminal, English | `./Ansible-OnTheFly.command --lang en` |
-| PowerShell, English | `.\start.ps1 -Lang en` |
+| Shell, Englisch | `./start.sh --lang en` |
+| Shell, Deutsch | `./start.sh --lang de` |
+| Shell, Englisch über die Umgebung | `CONTROLLER_LANG=en ./start.sh` |
+| macOS-`.command` im Terminal, Englisch | `./Ansible-OnTheFly.command --lang en` |
+| PowerShell, Englisch | `.\start.ps1 -Lang en` |
 
-Answer English prompts with `yes` or `no` and German prompts with `ja` or `nein`. The final confirmation is exactly `APPLY` in either language. Enter customer data such as hostnames, usernames, and passwords interactively. Keep it out of command-line arguments and shell history. The wizard prompts for passwords without echoing them.
+Im englischen Dialog mit `yes` oder `no` antworten, im deutschen mit `ja` oder `nein`. Die Ausführungsbestätigung lautet in beiden Sprachen exakt `APPLY`. Kundendaten wie Hostnamen, Benutzernamen und Kennwörter interaktiv eingeben. Keine Kundendaten als Befehlsargumente übergeben oder im Shell-Verlauf hinterlegen. Kennwörter fragt der Wizard ohne Echo ab.
 
-## Prepare and run offline
+## Vorbereiten und offline starten
 
-Use an internet connection to prepare the code and runtime for your selection. `--prepare` or `-Prepare` exits without opening the wizard:
+Mit Internetzugang Code und Runtime für die gewünschte Auswahl vorbereiten. `--prepare` bzw. `-Prepare` beendet den Starter ohne Wizard:
 
-| Platform | Prepare with CoreDC | Run offline with CoreDC |
+| Plattform | Vorbereiten mit CoreDC | Offline starten mit CoreDC |
 |---|---|---|
 | macOS / Debian | `./start.sh --prepare --addon CoreDC` | `./start.sh --addon CoreDC` |
 | Windows | `.\start.ps1 -Prepare -Addon CoreDC` | `.\start.ps1 -Addon CoreDC` |
 
-To run without CoreDC, omit the add-on option from both commands. For Kerberos, add `--kerberos` or `-Kerberos` to **both** commands. When running offline, use the same source and runtime options and omit `--prepare` or `-Prepare`.
+Ohne CoreDC die Add-on-Option bei beiden Aufrufen weglassen. Für Kerberos bei **beiden** Aufrufen `--kerberos` bzw. `-Kerberos` ergänzen. Zum Offline-Einsatz dieselbe Quellen- und Runtime-Auswahl verwenden und `--prepare` bzw. `-Prepare` weglassen.
 
-Online, the only sources are `main` from `v4z00/Ansible-Allgm` and, optionally, `main` from `v4z00/Windows-Core-DC`. `SHA256SUMS.json` verifies the integrity of the downloaded snapshot. The manifest comes from the same source and provides no independent signature.
+Für Offline-Läufe denselben signierten Kanal, dieselbe Add-on-Auswahl und denselben Benutzer-Cache unter `~/.local/share/ansible-otf` verwenden. Die Runtime liegt getrennt nach Kanal unter `runtimes/stable` bzw. `runtimes/staging`; der Entwicklungsmodus verwendet ein temporäres Verzeichnis. Unter Windows gilt das Home-Verzeichnis in WSL. Ein Alt-Cache aus dem bisherigen `main`-Verfahren gilt nicht als verifizierter Stand. Den gewünschten Kanal mit Internetzugang neu vorbereiten. Die Zielhosts müssen beim Offline-Lauf weiterhin erreichbar sein.
 
-When GitHub is unreachable, the launcher uses the last verified snapshot for the selected add-on set and its matching runtime from `~/.local/share/ansible-otf`. Prepare and run under the same user to share the cache; on Windows, the home directory is inside WSL. Target hosts still need to be reachable when running offline.
+## Vertrauen
 
-## Targets and connections
+Das Vertrauen beginnt bei der OnTheFly-Installation selbst. Vor dem ersten Start die Herkunft und Integrität des Starters einschließlich der mitgelieferten `trust/`-Dateien separat prüfen. Diese Dateien legen fest, welchen Signaturschlüsseln der Starter vertraut.
 
-- **Linux over SSH:** Multiple hosts (VMs or LXC), features 1–8, and Lynis. Verify host key fingerprints through a trusted channel, then give the wizard the corresponding `known_hosts` file (default: `~/.ssh/known_hosts`). The wizard copies it for the run and rejects unknown or mismatched host keys. SSH hardening requires key-based authentication; the SSH rollback requires an actual OpenSSH connection.
-- **Local Linux:** `--local` requires Linux and root privileges. On Windows, `-Local` runs as root in Debian under WSL and changes that distribution. Local mode excludes SSH hardening, remote targets, and Windows add-ons.
-- **Windows over WinRM:** WinRM over HTTPS with certificate validation and NTLM or optional Kerberos. Supply the CA file in the wizard if you use your own CA. Kerberos requires a DNS FQDN for the target, `user@REALM`, a matching `krb5.conf`, and `kinit`. Building the Kerberos runtime also requires a compiler and the Python and Kerberos headers. On Debian, use `build-essential`, `python3-dev`, `libkrb5-dev`, and `krb5-user` for `kinit`.
-- **CoreDC:** First-time installation on exactly one pilot domain controller only. Verify that the target is the intended pilot DC and that the displayed installation paths are unused, then confirm both in the wizard. `AllSigned` remains in effect; there is no SQLite integration.
-- **Other limits:** Allgm `main` has no TANSS export. No self-runner is bundled.
+| Auswahl | Quelle | Beispiele |
+|---|---|---|
+| Stable (Standard) | Jeweils jüngstes passendes Tag `vX.Y.Z` aus `v4z00/Ansible-Allgm` und bei gewähltem CoreDC aus `v4z00/Windows-Core-DC`, sofern die erwartete Stable-Signatur gültig ist. | `./start.sh` · `.\start.ps1` |
+| Staging | Jeweils jüngstes passendes Test-Tag `staging/vX.Y.Z-test.N`; zugelassen ist dafür der Staging-Schlüssel. | `./start.sh --channel staging` · `.\start.ps1 -Channel staging` |
+| Entwicklung | `main` ohne Signaturprüfung, nur für Entwicklung. Code und Runtime sind temporär; kein persistenter Cache, kein Offline-Fallback und keine Vorbereitung mit `--prepare` bzw. `-Prepare`. | `./start.sh --unverified-main` · `.\start.ps1 -UnverifiedMain` |
 
-## Preview and limits
+Die Kanäle betreffen die Quellpakete. Für Ansible-OnTheFly selbst werden damit weder ein Staging-Kanal noch Release-Tags eingerichtet.
 
-The preview contacts the targets in Ansible check mode. `--check` or `-Check` exits after the preview, whose coverage depends on each task's check-mode support. To apply changes after a successful interactive preview, enter exactly `APPLY`.
+### Online- und Offline-Prüfung
 
-Inventory, run data, and reports are temporary; Lynis results are summarized in the terminal. If a run fails, some changes may remain in effect. Cleanup is not guaranteed after `SIGKILL` or power loss.
+1. Über die GitHub-Tag-API je Quellpaket das jüngste zum Kanal passende Tag ermitteln. Die SSH-Signatur seines Tag-Objekts mit `ssh-keygen -Y verify -n git` gegen die für den Kanal freigegebenen Schlüssel und die Sperrliste prüfen. Fehlt die erwartete Signatur, ist sie ungültig oder stammt sie von einem nicht zugelassenen oder gesperrten Schlüssel, bricht der Starter ab. Er weicht weder auf ein älteres Tag noch auf den Offline-Cache aus.
+2. Erst nach gültiger Signatur den im Tag referenzierten Commit prüfen. Mit Git sicherstellen, dass `SHA256SUMS.json` genau zu diesem Commit gehört; anschließend die geladenen Dateien anhand des Manifests prüfen.
+3. Mindestversion und Rückrollschutz pro Kanal anwenden. Ein gültig signierter älterer Stand darf den für diesen Kanal bereits akzeptierten Stand nicht zurücksetzen.
+4. Offline den gespeicherten Stand erneut verifizieren: signiertes Tag, Commit, Signaturschlüssel-Fingerprint und Manifestbindung gegen die aktuelle Vertrauensregel prüfen. Nur einen weiterhin zulässigen Stand mit passender Runtime verwenden.
 
-## Development
+### Vertrauensdaten pflegen
 
-Configure the hooks from the project directory. Stage the intended changes before generating the manifest; `--index` reads the staged snapshot. Then stage the generated manifest and run the tests with `pytest` installed:
+- `trust/allowed_signers`: Nur freigegebene öffentliche Signaturschlüssel eintragen. Schlüssel dem jeweiligen Paket und Kanal nach der Vertrauensregel zuordnen. Fingerprints vor Übernahme über einen unabhängigen, vertrauenswürdigen Weg bestätigen.
+- `trust/policy.json`: Pro Quellpaket steht `origin` für die erwartete Git-Repository-URL. Je Kanal benennt `principal` die erwartete SSH-Signaturidentität in `allowed_signers` (z. B. `allgm-stable`), und `minimum` legt das älteste zulässige Tag fest. Bei Schlüsselrotation den neuen Fingerprint unabhängig prüfen, die Vertrauensregel abgestimmt aktualisieren und festlegen, ab wann der alte Schlüssel nicht mehr zugelassen ist.
+- `trust/revoked`: Gesperrte Schlüssel als öffentliche OpenSSH-Schlüssel oder in einer OpenSSH Key Revocation List (KRL) hinterlegen. Gesperrte Schlüssel dürfen auch bei erneuter Offline-Prüfung nicht akzeptiert werden.
+- Nach Änderungen an den Vertrauensdateien das Projektmanifest `SHA256SUMS.json` wie unter [Entwicklung](#entwicklung) neu erzeugen. Private Schlüssel gehören weder ins Repository noch in das Manifest.
+
+## Ziele und Verbindungen
+
+- **Linux per SSH:** Mehrere Hosts (VMs oder LXC), Features 1–8 und Lynis. Hostkey-Fingerprints vorab über einen vertrauenswürdigen Weg prüfen und im Wizard die passende `known_hosts`-Datei angeben (Standard: `~/.ssh/known_hosts`). Der Wizard kopiert sie für den Lauf; unbekannte oder abweichende Hostschlüssel werden abgewiesen. SSH-Hardening erfordert Schlüsselanmeldung; der SSH-Rollback setzt eine echte OpenSSH-Verbindung voraus.
+- **Linux lokal:** `--local` benötigt Linux und Root-Rechte. Unter Windows führt `-Local` den Lauf als Root in Debian unter WSL aus und verändert diese Distribution. Der lokale Modus bietet kein SSH-Hardening und akzeptiert keine Remote-Ziele oder Windows-Add-ons.
+- **Windows per WinRM:** WinRM über HTTPS mit Zertifikatsprüfung und NTLM oder optional Kerberos. Bei eigener Zertifizierungsstelle im Wizard die CA-Datei angeben. Für Kerberos sind ein DNS-FQDN als Ziel, `Benutzer@REALM`, eine passende `krb5.conf` und `kinit` nötig. Zum Aufbau der Kerberos-Runtime werden außerdem ein Compiler, Python- und Kerberos-Header benötigt (Debian: `build-essential`, `python3-dev`, `libkrb5-dev`, `krb5-user` für `kinit`).
+- **CoreDC:** Nur als Erstinstallation auf genau einem Pilot-Domänencontroller. Vorab prüfen, ob der Zielhost der vorgesehene Pilot-DC ist und die angezeigten Installationspfade frei sind. Beides im Wizard bestätigen. `AllSigned` bleibt wirksam; keine SQLite-Integration.
+- **Weitere Grenzen:** Ansible-OnTheFly bietet keinen TANSS-Export. Ein Selfrunner ist nicht eingebettet.
+
+## Vorschau und Grenzen
+
+Die Vorschau kontaktiert die Zielhosts im Ansible-Check-Modus. `--check` bzw. `-Check` beendet den Lauf nach der Vorschau; ihre Aussagekraft hängt von der Check-Mode-Unterstützung der Tasks ab. Zum Anwenden im interaktiven Lauf nach erfolgreicher Vorschau exakt `APPLY` eingeben.
+
+Änderungen können bei einem Fehler teilweise wirksam bleiben.
+
+## Laufdaten und Kennwörter
+
+Der Wizard legt pro Lauf einen privaten Arbeitsordner mit Modus `0700` an. Er prüft die Elternpfade auf kurze Länge, sichere Eigentümer und Berechtigungen und folgt dabei keinen Verzeichnis-Symlinks. Kurze Pfade halten Platz für SSH-Socketpfade frei.
+
+- **Linux (auch WSL):** Zuerst ein privates `XDG_RUNTIME_DIR` mit Modus `0700` auf einem geprüften RAM-Dateisystem (`tmpfs` oder `ramfs`), danach ein geprüftes RAM-`/dev/shm`. Als Ausweichpfad dient ein geprüftes `/tmp`.
+- **macOS:** Zuerst ein geprüftes, privates, kurzes `XDG_RUNTIME_DIR`, danach ein entsprechend geprüftes `TMPDIR` über seinen physischen Pfad (z. B. `/private/var/folders/…`), zuletzt `/private/tmp`. Diese Ablage gilt nicht als RAM-Arbeitsbereich.
+
+Kann der Starter keinen RAM-Arbeitsbereich verwenden, meldet er, dass temporäre Dateien auf dem Datenträger liegen können. Das betrifft etwa Inventar, Reports und den temporären Kerberos-Ticketcache. Bei `SIGKILL` oder Stromausfall ist das Aufräumen nicht garantiert.
+
+Die `secrets.yml` wird exklusiv mit Modus `0600` neu angelegt und enthält nur Lookups auf Umgebungsvariablen. Der Starter übergibt Kennwörter über die Umgebung des Ansible-Kindprozesses, ohne sie in Laufdateien oder Prozessargumente zu schreiben. Rohausgabe und Diffs von Ansible werden weder angezeigt noch als Protokoll gespeichert; das Terminal zeigt Zusammenfassungen. Privilegierte Prozesse können auf Prozessumgebung und Speicher zugreifen. Swap oder Core-Dumps können Speicherinhalte auf den Datenträger schreiben, auch wenn der Arbeitsbereich im RAM liegt.
+
+## Entwicklung
+
+Im Projektverzeichnis die Hooks konfigurieren. Für die Manifestgenerierung zuerst die vorgesehenen Änderungen stagen; `--index` liest diesen Stand. Danach das erzeugte Manifest stagen und die Tests mit installiertem `pytest` ausführen:
 
 ```sh
 git config core.hooksPath .githooks

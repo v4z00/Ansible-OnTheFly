@@ -1,0 +1,5 @@
+# Local Stable/Staging public keys checked against current and previous signed tags, 2026-12-18.
+allgm-stable namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBWr0necVhWjxtMenuRsVY57lca2kt7yu7g8SBw+ZkTG
+allgm-staging namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDSDqW/x6FAws0WDGG2W8/yjp/8GM07RPusd2Wofj0ax
+coredc-stable namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBWr0necVhWjxtMenuRsVY57lca2kt7yu7g8SBw+ZkTG
+coredc-staging namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDSDqW/x6FAws0WDGG2W8/yjp/8GM07RPusd2Wofj0ax

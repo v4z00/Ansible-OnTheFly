@@ -12,9 +12,17 @@
       "mode": "0755",
       "sha256": "4ce30a2d016ae51dd04ec3a1597fa11dd7be86a681acbb7a81ed5c6509e9d845"
     },
+    ".github/CODEOWNERS": {
+      "mode": "0644",
+      "sha256": "52e21534d3051a31a6c7631823eca508547dd21c3ebb5e93b5f3d43a68399e88"
+    },
+    ".github/dependabot.yml": {
+      "mode": "0644",
+      "sha256": "efe35b04741cc513b7fecc935d603508aff876b23c82979b0a3300f299c3ea37"
+    },
     ".github/workflows/ci.yml": {
       "mode": "0644",
-      "sha256": "0ba22d3a887ec321232835f6a4108cdec978f7ff33fdb5eb183074cc4bf49da8"
+      "sha256": "d29e79b8979103c5cd5774e724de69c3b388424b2e8b12fd996ed0a3a31b8836"
     },
     ".gitignore": {
       "mode": "0644",
@@ -30,11 +38,19 @@
     },
     "README.de.md": {
       "mode": "0644",
-      "sha256": "7288aa3f9c567eb9ac774590fb3a3d2003311e89b4735d6ccc8e7c896b909ec4"
+      "sha256": "70a1e5c83bac3a2e47ccfe63a1892c53a197197f6e584bb4bc3d3eae403a92bd"
+    },
+    "README.en.md": {
+      "mode": "0644",
+      "sha256": "d486ae5988de2892d9964dc515a9812fc459d155016b49ebd094d383f9142b46"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "be7e48b6ba71ee909cb8d3ea189d4b08c499c512ebfd806b5292eeb4ff5f1cbf"
+      "sha256": "f35ffd326dc4b80a1f9a19586bd14f1fca7afd144019f9415265876d7c810d4a"
+    },
+    "SECURITY.md": {
+      "mode": "0644",
+      "sha256": "083016684cb591739e64eb096ca6a078f54d495d67840aba1826ed929c309a5a"
     },
     "VERSION.txt": {
       "mode": "0644",
@@ -42,19 +58,23 @@
     },
     "manifest.py": {
       "mode": "0644",
-      "sha256": "7a095ff568da445d3fc8cc2b1bb119f228c948d069f8a47c293394adde7bb7d6"
+      "sha256": "ab19c4b905472eaf72abb15285de041662c050c70b82ab79401d56f07242fcfe"
     },
     "otf/__init__.py": {
       "mode": "0644",
-      "sha256": "e10e5b025913e81b64443134497e5d9f62686bbeba4f04ab5b0407fe79ab1318"
+      "sha256": "b0cb63aa6a312652ea4916c3887102d23052d89c3cf4de554b735a82cd82fa7f"
     },
     "otf/__main__.py": {
       "mode": "0644",
-      "sha256": "525561084ea72b8b626c458df1e3eaca8c5c732ed7ea9038a66c2f4a21084d4b"
+      "sha256": "112adecbe699a2d8fbd014c7fc9f27962c42ac6b373acced39778fab12a8e228"
+    },
+    "otf/binding.py": {
+      "mode": "0644",
+      "sha256": "f122c11e81cd1da949ea1144ff0e5574d1860c5ed5e72bab27e52130edda96de"
     },
     "otf/cache.py": {
       "mode": "0644",
-      "sha256": "805b16175850ad404db8a041037bdd7e0fec6fec5a5cb477c40b9a7565e20ec9"
+      "sha256": "c3a53a944508495de23b0c1792d2ebef0a7987188422fdb78ffeb963f4175956"
     },
     "otf/i18n.py": {
       "mode": "0644",
@@ -62,47 +82,79 @@
     },
     "otf/runner.py": {
       "mode": "0644",
-      "sha256": "eeed92b3365da29ed856d6efaf6fe1e2ac38e3affb1e0cd6ddcc9ab216ad37a4"
+      "sha256": "338065b70e76f1e1c7f65158e9e7bc88dd4ca9fbaaa11eddb1bd6f604935dda9"
     },
     "otf/runtime.py": {
       "mode": "0644",
-      "sha256": "9d429c7762436020d952ff5741bdeb420a7afdeaae64a8daafd6b8cfe4553da5"
+      "sha256": "f2197942d70324878e7546c4fdcecffefef8598db37f2ebcae8168a922ae82bc"
+    },
+    "otf/trust.py": {
+      "mode": "0644",
+      "sha256": "0b172a04416fcc92253ff711816d05931c550306b94e71a0778da64f80b7f04f"
     },
     "otf/wizard.py": {
       "mode": "0644",
-      "sha256": "9b3b06d6d0860563bd2e228d4acb667c4e78ac0e3c6b9d7c4504c5b553dafdb4"
+      "sha256": "f24ad5844543dbf1f08b4beffc28c99e546154a860889a2d221bf10f6d10bb45"
+    },
+    "requirements-ci.txt": {
+      "mode": "0644",
+      "sha256": "9b9e8ae3ab008fa65ad1de5e06f6c7bd1a45a6e36c6cd1096105804e4fae09f6"
+    },
+    "ruff.toml": {
+      "mode": "0644",
+      "sha256": "238254988676840e345ed1374abea15f7ae4c577baa0c8786bfa327ca0971be5"
     },
     "start.ps1": {
       "mode": "0644",
-      "sha256": "1446f06917c5b931fe421603afea39760857a408564d34524727be694832f945"
+      "sha256": "1a92d2e6669d20f6134ab523017f4a0002be07731d9ea8390246b1d567f3057e"
     },
     "start.sh": {
       "mode": "0755",
       "sha256": "2237de6ad17c6ab4d99bd9667735b103882c9172eeb25cd16f577d4e5b1de34c"
     },
+    "tests/test_binding.py": {
+      "mode": "0644",
+      "sha256": "c9111e0a88a235f5f326cf3842327f09b44ce49276628e7ea011e1e7819cb736"
+    },
     "tests/test_cache.py": {
       "mode": "0644",
-      "sha256": "f0b8ee164a4b27776f2bdb431db87feff3a437065b3337975f00fa981d9c0a75"
+      "sha256": "6946ef95658eb7521d8c6d5cd20e279bd29584213780a873fdef1a6bb554207d"
     },
     "tests/test_i18n.py": {
       "mode": "0644",
-      "sha256": "9cfe30143f901318ddd907c446f1556ae1c117b6e97bbc9950f62250bc0d1b7b"
+      "sha256": "4bdfd1389f742f1a83bed2471e1583311ae1b8c8a30077c9a7c0b5fc3618281f"
     },
     "tests/test_manifest.py": {
       "mode": "0644",
-      "sha256": "4f5cf862df56957098b7b0a621f270728698c0ec1cdfef471cdcfa7f6f8d36bc"
+      "sha256": "d7c0d78c6fc9649ceefcb4d1cd256e6dbecfd405e8955f2a4dfe0f866cfa4e3f"
     },
     "tests/test_runtime.py": {
       "mode": "0644",
-      "sha256": "0435ed1f47c5bf8b0bc61948c86db4f71331ec65f127e3acf7627382cfe8f03b"
+      "sha256": "e54614e2b3d13fc151c4ce333de46b172a4fc7db1f8159b9d8cb534720cdb46e"
     },
     "tests/test_starters.py": {
       "mode": "0644",
-      "sha256": "fbd8b7f33e5bdcbf53ca5aab2cc4576c2f26397901617a84e1f137924c7fcd9b"
+      "sha256": "1c3ccbf74acaed9de93a7e41e9d0804cddd92f92f27876a5a7ba2d0febbe2081"
+    },
+    "tests/test_trust.py": {
+      "mode": "0644",
+      "sha256": "147fcc83119ee89a22e085cdacd3df32072f644ca05143bf74bfce53b5fb037b"
     },
     "tests/test_wizard.py": {
       "mode": "0644",
-      "sha256": "b0e1968b157222e04b2474370068059c0ffe00090fecec81fce1c7d1206b57d0"
+      "sha256": "1b87989b5c06a674a7b2158afd7128e990c5339358a7f29673a602851c4d6f08"
+    },
+    "trust/allowed_signers": {
+      "mode": "0644",
+      "sha256": "992f497e50a9f8b1233433f8a7b0ea1e4516641208841e7737322ccb32126c26"
+    },
+    "trust/policy.json": {
+      "mode": "0644",
+      "sha256": "e700dba06de7f6065fe4ef3d931658494e3fe00656e4a113fbbaec90bb2b8a03"
+    },
+    "trust/revoked": {
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   },
   "profile": "OnTheFly",

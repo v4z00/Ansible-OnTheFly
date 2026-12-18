@@ -32,9 +32,7 @@ class ManifestTests(unittest.TestCase):
         self.git("add", "file with spaces")
 
     def git(self, *args, stdin=None):
-        return subprocess.check_output(
-            ["git", *args], cwd=self.root, env=self.env, input=stdin
-        )
+        return subprocess.check_output(["git", *args], cwd=self.root, env=self.env, input=stdin)
 
     def manifest(self, *args):
         return subprocess.run(
@@ -120,14 +118,10 @@ class ManifestTests(unittest.TestCase):
         self.stage_manifest()
 
         def push_record(commit, remote_ref=b"refs/heads/main"):
-            return b" ".join(
-                (b"refs/heads/main", commit.strip(), remote_ref, b"0" * 40)
-            ) + b"\n"
+            return b" ".join((b"refs/heads/main", commit.strip(), remote_ref, b"0" * 40)) + b"\n"
 
         self.assertEqual(hook("pre-push", stdin=push_record(good)).returncode, 0)
-        self.assertNotEqual(
-            hook("pre-push", stdin=push_record(good) + push_record(bad)).returncode, 0
-        )
+        self.assertNotEqual(hook("pre-push", stdin=push_record(good) + push_record(bad)).returncode, 0)
         wrong_branch = hook("pre-push", stdin=push_record(good, b"refs/heads/other"))
         self.assertIn(b"only main", wrong_branch.stderr)
 
@@ -143,9 +137,7 @@ class ManifestTests(unittest.TestCase):
         main = self.git("commit-tree", self.git("write-tree").strip(), "-m", "valid")
         self.git("update-ref", "refs/heads/main", main.strip())
         self.git("update-index", "--chmod=+x", "file with spaces")
-        stale = self.git(
-            "commit-tree", self.git("write-tree").strip(), "-p", main.strip(), "-m", "stale"
-        )
+        stale = self.git("commit-tree", self.git("write-tree").strip(), "-p", main.strip(), "-m", "stale")
 
         key = self.root / "test-key"
         subprocess.run(

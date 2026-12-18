@@ -1,0 +1,18 @@
+line-length = 120
+target-version = "py311"
+include = ["*.py", "*.pyi", "*.pyw", "**/artifacts/script-library/bin/script-jobs", "**/ruff.toml"]
+
+[lint]
+select = ["E", "F", "B", "UP", "SIM", "S"]
+# Keep existing printf templates and their formatting semantics.
+ignore = ["S101", "UP031"]
+fixable = ["F401", "B007"]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S"]
+"**/*_tests/**" = ["S"]
+"**/test_*.py" = ["S"]
+"**/*_test.py" = ["S"]
+
+[format]
+quote-style = "preserve"

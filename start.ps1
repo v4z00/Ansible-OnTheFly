@@ -8,7 +8,10 @@ param(
     [switch] $Check,
     [switch] $Local,
     [ValidateSet('de', 'en')]
-    [string] $Lang
+    [string] $Lang,
+    [ValidateSet('stable', 'staging')]
+    [string] $Channel = 'stable',
+    [switch] $UnverifiedMain
 )
 
 $language = if ($PSBoundParameters.ContainsKey('Lang')) {
@@ -23,6 +26,7 @@ else {
 
 $messages = if ($language -eq 'en') {
     @{
+        ChannelConflict = '-Channel and -UnverifiedMain cannot be used together. Choose one.'
         WslListFailed = 'Could not list registered WSL distributions. Check wsl --list --verbose.'
         DebianInstallFailed = 'Could not install Debian. Check WSL status and access to the Debian installation source.'
         OobeStart = 'Start Debian for the first time now. Create a Linux user and choose a password.'
@@ -51,6 +55,7 @@ $messages = if ($language -eq 'en') {
 }
 else {
     @{
+        ChannelConflict = '-Channel und -UnverifiedMain koennen nicht gemeinsam verwendet werden. Bitte eine Option waehlen.'
         WslListFailed = 'Die registrierten WSL-Distributionen konnten nicht abgefragt werden. Bitte wsl --list --verbose pruefen.'
         DebianInstallFailed = 'Debian konnte nicht installiert werden. WSL-Status und den Zugriff auf die Debian-Installationsquelle pruefen.'
         OobeStart = 'Jetzt Debian zum ersten Mal starten. Einen Linux-Benutzer und sein Passwort anlegen.'
@@ -178,6 +183,10 @@ function Initialize-DebianPackageSet {
 }
 
 try {
+    if ($UnverifiedMain -and $PSBoundParameters.ContainsKey('Channel')) {
+        throw $messages.ChannelConflict
+    }
+
     $wsl = Get-WslExecutable
     if (-not $wsl) {
         Write-Information $messages.WslManualGuide -InformationAction Continue
@@ -231,6 +240,12 @@ try {
     Initialize-DebianPackageSet
 
     $cliArguments = @('--lang', $language)
+    if ($UnverifiedMain) {
+        $cliArguments += '--unverified-main'
+    }
+    else {
+        $cliArguments += @('--channel', $Channel.ToLowerInvariant())
+    }
     if ($Addon) { $cliArguments += @('--addon', 'CoreDC') }
     if ($Kerberos) { $cliArguments += '--kerberos' }
     if ($Prepare) { $cliArguments += '--prepare' }

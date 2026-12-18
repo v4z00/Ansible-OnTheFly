@@ -6,10 +6,11 @@ import os
 import signal
 import stat
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import runtime
+from . import IntegrityError, runtime
 from .i18n import LANGUAGES, language, set_language, tr
 
 
@@ -23,7 +24,10 @@ class _HelpFormatter(argparse.HelpFormatter):
 class _Parser(argparse.ArgumentParser):
     def __init__(self):
         super().__init__(
-            prog="python -B -m otf", allow_abbrev=False, add_help=False, formatter_class=_HelpFormatter,
+            prog="python -B -m otf",
+            allow_abbrev=False,
+            add_help=False,
+            formatter_class=_HelpFormatter,
         )
         self._optionals.title = tr("Optionen", "options")
 
@@ -33,11 +37,14 @@ class _Parser(argparse.ArgumentParser):
 
     def fail(self, message):
         self.print_usage(sys.stderr)
-        self.exit(2, tr(
-            "{message} Hilfe: python -B -m otf --help\n",
-            "{message} Help: python -B -m otf --help\n",
-            message=message,
-        ))
+        self.exit(
+            2,
+            tr(
+                "{message} Hilfe: python -B -m otf --help\n",
+                "{message} Help: python -B -m otf --help\n",
+                message=message,
+            ),
+        )
 
 
 def _language_options(argv):
@@ -107,6 +114,15 @@ def _cache_lock(root):
         os.close(descriptor)
 
 
+@contextmanager
+def _cache_root(channel):
+    if channel == "unverified-main":
+        with tempfile.TemporaryDirectory(prefix="ansible-otf-dev-") as directory:
+            yield Path(directory)
+    else:
+        yield Path.home() / ".local" / "share" / "ansible-otf"
+
+
 def main(argv=None):
     previous_language = language()
     previous_umask = os.umask(0o077)
@@ -120,47 +136,110 @@ def main(argv=None):
             from . import wizard
 
             parser = _Parser()
-            parser.add_argument("-h", "--help", action="help", help=tr(
-                "Diese Hilfe anzeigen und beenden", "Show this help message and exit",
-            ))
-            parser.add_argument("--lang", choices=LANGUAGES, help=tr(
-                "Sprache für Hilfe und Meldungen; überschreibt CONTROLLER_LANG (Standard: de)",
-                "Language for help and messages; overrides CONTROLLER_LANG (default: de)",
-            ))
-            parser.add_argument("--addon", choices=("CoreDC",), action="append", default=[], help=tr(
-                "Zusätzliches Paket laden", "Load an add-on",
-            ))
-            parser.add_argument("--kerberos", action="store_true", help=tr(
-                "Kerberos-Unterstützung installieren", "Install Kerberos support",
-            ))
-            parser.add_argument("--prepare", action="store_true", help=tr(
-                "Nur den Cache vorbereiten", "Only prepare the cache",
-            ))
+            parser.add_argument(
+                "-h",
+                "--help",
+                action="help",
+                help=tr(
+                    "Diese Hilfe anzeigen und beenden",
+                    "Show this help message and exit",
+                ),
+            )
+            parser.add_argument(
+                "--lang",
+                choices=LANGUAGES,
+                help=tr(
+                    "Sprache für Hilfe und Meldungen; überschreibt CONTROLLER_LANG (Standard: de)",
+                    "Language for help and messages; overrides CONTROLLER_LANG (default: de)",
+                ),
+            )
+            parser.add_argument(
+                "--addon",
+                choices=("CoreDC",),
+                action="append",
+                default=[],
+                help=tr(
+                    "Zusätzliches Paket laden",
+                    "Load an add-on",
+                ),
+            )
+            parser.add_argument(
+                "--kerberos",
+                action="store_true",
+                help=tr(
+                    "Kerberos-Unterstützung installieren",
+                    "Install Kerberos support",
+                ),
+            )
+            parser.add_argument(
+                "--prepare",
+                action="store_true",
+                help=tr(
+                    "Nur den Cache für einen signierten Kanal vorbereiten",
+                    "Only prepare the cache for a signed channel",
+                ),
+            )
+            source = parser.add_mutually_exclusive_group()
+            source.add_argument(
+                "--channel",
+                choices=("stable", "staging"),
+                help=tr(
+                    "Signierten Release-Kanal auswählen (Standard: stable)",
+                    "Select a signed release channel (default: stable)",
+                ),
+            )
+            source.add_argument(
+                "--unverified-main",
+                action="store_const",
+                const="unverified-main",
+                dest="channel",
+                help=tr(
+                    "Nur für Entwicklung: unsigniertes main temporär verwenden",
+                    "For development only: use unsigned main temporarily",
+                ),
+            )
             wizard.arguments(parser)
             if not valid_language:
-                parser.fail(tr(
-                    "--lang nur einmal angeben; für --lang und CONTROLLER_LANG ist de oder en zulässig.",
-                    "Specify --lang only once; --lang and CONTROLLER_LANG accept de or en.",
-                ))
+                parser.fail(
+                    tr(
+                        "--lang nur einmal angeben; für --lang und CONTROLLER_LANG ist de oder en zulässig.",
+                        "Specify --lang only once; --lang and CONTROLLER_LANG accept de or en.",
+                    )
+                )
             args = parser.parse_args(argv)
             args.lang = language()
+            args.channel = args.channel or "stable"
+            if args.channel == "unverified-main":
+                if args.prepare:
+                    parser.fail(
+                        tr(
+                            "--prepare ist für --unverified-main nicht verfügbar; Code und Laufzeit sind temporär.",
+                            "--prepare is unavailable with --unverified-main; code and runtime are temporary.",
+                        )
+                    )
+                print(
+                    tr(
+                        "WARNUNG: --unverified-main verwendet unsignierten Code, nur für Entwicklung. Kein Fallback.",
+                        "WARNING: --unverified-main uses unsigned code, for development only. No fallback.",
+                    ),
+                    file=sys.stderr,
+                )
 
             from . import cache
 
             phase = "cache_access"
-            root = Path.home() / ".local" / "share" / "ansible-otf"
 
             def ensure_runtime(code):
                 nonlocal phase
                 phase = "runtime"
-                venv = runtime.ensure(root, code, args.kerberos)
+                venv = runtime.ensure(root, code, args.kerberos, channel=args.channel)
                 phase = "code_cache"
                 return venv
 
-            # Keep the verified code and runtime available until the wizard exits.
-            with _cache_lock(root):
+            # Keep the selected code and runtime available until the wizard exits.
+            with _cache_root(args.channel) as root, _cache_lock(root):
                 phase = "code_cache"
-                code, venv = cache.prepare(root, "main", tuple(args.addon), ensure_runtime)
+                code, venv = cache.prepare(root, args.channel, tuple(args.addon), ensure_runtime)
                 if args.prepare:
                     return 0
 
@@ -189,6 +268,15 @@ def main(argv=None):
     except EOFError:
         print(tr("Eingabe beendet.", "Input closed."), file=sys.stderr)
         return 1
+    except IntegrityError:
+        print(
+            tr(
+                "Integritätsprüfung fehlgeschlagen: Quelle oder Laufzeit nicht verifiziert. Kein Fallback.",
+                "Integrity check failed. The source or runtime could not be verified. No fallback.",
+            ),
+            file=sys.stderr,
+        )
+        return 1
     except Exception:  # noqa: BLE001 - CLI errors must not expose raw exception text.
         messages = {
             "start": tr("Start fehlgeschlagen.", "Startup failed."),
@@ -198,7 +286,7 @@ def main(argv=None):
             ),
             "runtime": tr("Laufzeit-Vorbereitung fehlgeschlagen.", "Runtime preparation failed."),
             "code_cache": tr(
-                "Quellcode-Cache fehlgeschlagen. HTTPS-Zugriff auf GitHub, Add-on-Auswahl und Zustand des Code-Caches prüfen.",
+                "Quellcode-Cache fehlgeschlagen. HTTPS-Zugriff auf GitHub, Add-on-Auswahl und Code-Cache prüfen.",
                 "Source code cache failed. Check HTTPS access to GitHub, the add-on selection and the code cache.",
             ),
             "wizard": tr("Wizard fehlgeschlagen.", "Wizard failed."),

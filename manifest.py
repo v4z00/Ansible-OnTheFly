@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 
@@ -10,7 +11,11 @@ MANIFEST = "SHA256SUMS.json"
 
 
 def git(*args):
-    result = subprocess.run(["git", *args], check=False, capture_output=True)
+    executable = shutil.which("git")
+    if executable is None:
+        raise FileNotFoundError("Git executable not found on PATH")
+    # Git subcommands are fixed by the callers; a supplied revision follows --end-of-options.
+    result = subprocess.run([executable, *args], check=False, capture_output=True)  # noqa: S603
     if result.returncode:
         raise ValueError(result.stderr.decode("utf-8", errors="replace").strip())
     return result.stdout
