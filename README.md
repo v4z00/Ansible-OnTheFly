@@ -51,7 +51,9 @@ Das Vertrauen beginnt bei der OnTheFly-Installation selbst. Vor dem ersten Start
 | Staging | Jeweils jüngstes passendes Test-Tag `staging/vX.Y.Z-test.N`; zugelassen ist dafür der Staging-Schlüssel. | `./start.sh --channel staging` · `.\start.ps1 -Channel staging` |
 | Entwicklung | `main` ohne Signaturprüfung, nur für Entwicklung. Code und Runtime sind temporär; kein persistenter Cache, kein Offline-Fallback und keine Vorbereitung mit `--prepare` bzw. `-Prepare`. | `./start.sh --unverified-main` · `.\start.ps1 -UnverifiedMain` |
 
-Die Kanäle betreffen die Quellpakete. Für Ansible-OnTheFly selbst werden damit weder ein Staging-Kanal noch Release-Tags eingerichtet.
+Die Kanäle betreffen die geladenen Quellpakete. Der Entwicklungsbranch
+`staging` des OnTheFly-Starters ändert den gewählten Quellkanal nicht und
+erzeugt keine Release-Tags.
 
 ### Online- und Offline-Prüfung
 
@@ -94,11 +96,18 @@ Die `secrets.yml` wird exklusiv mit Modus `0600` neu angelegt und enthält nur L
 
 ## Entwicklung
 
-Im Projektverzeichnis die Hooks konfigurieren. Für die Manifestgenerierung zuerst die vorgesehenen Änderungen stagen; `--index` liest diesen Stand. Danach das erzeugte Manifest stagen und die Tests mit installiertem `pytest` ausführen:
+Im Projektverzeichnis die Hooks konfigurieren. Auf `staging` nur die
+beabsichtigten Änderungen stagen: Der Pre-Commit-Hook erstellt und prüft
+das Manifest aus dem Index. `staging` ausschließlich separat per
+Fast-forward von `staging` nach `staging` übertragen. Die CI prüft Pushes
+und Pull Requests für `main` und `staging`. Für den bestehenden `main`-Ablauf
+das Manifest weiterhin aus dem Index erzeugen und stagen.
 
 ```sh
 git config core.hooksPath .githooks
+# Nur im bisherigen main-Ablauf:
 python3 manifest.py generate --index > SHA256SUMS.json
 git add SHA256SUMS.json
+# Auf beiden Branches:
 python -m pytest
 ```

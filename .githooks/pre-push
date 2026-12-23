@@ -66,9 +66,31 @@ PYTHON
 # `git -c` options passed to the push are inherited by Git commands in this hook.
 command_scope=$(printf 'command\t')
 
+scope=
 while read -r local_ref local_oid remote_ref remote_oid; do
+    if [ "$remote_ref" = refs/heads/staging ]; then
+        [ -z "$scope" ] || reject 'push staging by itself.'
+        scope=staging
+    else
+        [ "$scope" != staging ] || reject 'push staging by itself.'
+        scope=release
+    fi
     case "$local_ref:$remote_ref" in
         refs/heads/main:refs/heads/main)
+            commit=$local_oid
+            ;;
+        refs/heads/staging:refs/heads/staging)
+            case "$remote_oid" in
+                '') reject 'missing remote staging revision.' ;;
+                *[!0]*)
+                    git merge-base --is-ancestor "$remote_oid" "$local_oid" ||
+                        reject 'staging updates must be fast-forward.'
+                    ;;
+                *)
+                    git merge-base --is-ancestor refs/heads/main "$local_oid" ||
+                        reject 'new staging must descend from main.'
+                    ;;
+            esac
             commit=$local_oid
             ;;
         refs/tags/*:refs/tags/*)
@@ -89,7 +111,7 @@ while read -r local_ref local_oid remote_ref remote_oid; do
                 -c gpg.ssh.program=ssh-keygen verify-tag "$local_oid" </dev/null
             ;;
         *)
-            reject 'only main can be pushed to main; new signed stable tags may be added.'
+            reject 'only main can be pushed to main, staging to staging; new signed stable tags may be added.'
             ;;
     esac
 

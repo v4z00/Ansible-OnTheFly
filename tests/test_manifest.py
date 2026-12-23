@@ -130,6 +130,60 @@ class ManifestTests(unittest.TestCase):
         self.assertIn(b"only on main", wrong_branch.stderr)
 
     @unittest.skipIf(os.name == "nt", "Git's shell hooks are tested on Linux and macOS")
+    def test_staging_commits_refresh_manifest_and_push_only_fast_forward(self):
+        for path in ("manifest.py", ".githooks/pre-commit", ".githooks/pre-push"):
+            target = self.root / path
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes((PROJECT / path).read_bytes())
+            target.chmod((PROJECT / path).stat().st_mode & 0o777)
+        self.git("add", "manifest.py", ".githooks")
+        self.git("config", "core.hooksPath", ".githooks")
+        self.stage_manifest()
+        self.git("commit", "-m", "valid main")
+        main = self.git("rev-parse", "HEAD").strip()
+        self.git("switch", "-c", "staging")
+        (self.root / "file with spaces").write_bytes(b"stage this\n")
+        self.git("add", "file with spaces")
+        (self.root / "file with spaces").write_bytes(b"do not stage this\n")
+        self.git("commit", "-m", "prepare staging")
+        staging = self.git("rev-parse", "HEAD").strip()
+        manifest = json.loads(self.git("show", "HEAD:SHA256SUMS.json"))
+        self.assertEqual(manifest["files"]["file with spaces"]["sha256"], hashlib.sha256(b"stage this\n").hexdigest())
+        self.assertEqual(self.git("rev-parse", "refs/heads/main").strip(), main)
+
+        ref = b"refs/heads/staging"
+        branch = b"refs/heads/main"
+        zero = b"0" * len(main)
+
+        def record(local, oid, remote, old):
+            return b" ".join((local, oid, remote, old)) + b"\n"
+
+        def push(records):
+            return subprocess.run(
+                [self.root / ".githooks/pre-push"],
+                cwd=self.root,
+                env=self.env,
+                input=records,
+                capture_output=True,
+                check=False,
+            )
+
+        create = record(ref, staging, ref, zero)
+        self.assertEqual(push(create).returncode, 0)
+        self.assertEqual(push(record(ref, staging, ref, main)).returncode, 0)
+        release = record(branch, main, branch, zero)
+        for invalid in (
+            record(ref, main, ref, staging),
+            record(branch, main, ref, zero),
+            record(ref, staging, branch, main),
+            record(b"(delete)", zero, ref, staging),
+            create + release,
+            release + create,
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertNotEqual(push(invalid).returncode, 0)
+
+    @unittest.skipIf(os.name == "nt", "Git's shell hooks are tested on Linux and macOS")
     def test_pre_push_accepts_only_new_trusted_stable_tags_on_current_main(self):
         (self.root / "manifest.py").write_bytes((PROJECT / "manifest.py").read_bytes())
         self.git("add", "manifest.py")

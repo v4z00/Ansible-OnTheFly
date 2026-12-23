@@ -2,7 +2,8 @@
 
 ## Unterstützte Versionen
 
-Sicherheitskorrekturen für OnTheFly erfolgen im Branch `main`. Verwende für
+Sicherheitskorrekturen für OnTheFly werden auf `staging` geprüft und für
+den freigegebenen Einsatz über `main` bereitgestellt. Verwende für
 OnTheFly selbst den aktuellen, unabhängig geprüften Stand von `main`. Die
 signierten Stable-Releases beziehen sich auf die Quellen, die OnTheFly lädt.
 Der OnTheFly-Tag `v0.1.1` enthält diese Härtung noch nicht. Für diese Härtung

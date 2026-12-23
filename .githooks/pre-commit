@@ -1,10 +1,27 @@
 #!/bin/sh
 set -eu
 
-if [ "$(git symbolic-ref --quiet HEAD)" != refs/heads/main ]; then
-    printf '%s\n' 'Ansible-OnTheFly: commits are allowed only on main.' >&2
-    exit 1
-fi
+branch=$(git symbolic-ref --quiet HEAD) || branch=
+case "$branch" in
+    refs/heads/main|refs/heads/staging) ;;
+    *)
+        printf '%s\n' 'Ansible-OnTheFly: commits are allowed only on main or staging.' >&2
+        exit 1
+        ;;
+esac
 
 manifest_tool=$(git cat-file blob :manifest.py)
+if [ "$branch" = refs/heads/staging ]; then
+    manifest=SHA256SUMS.json
+    if ! git diff --quiet -- "$manifest" || ! git diff --cached --quiet -- "$manifest"; then
+        printf '%s\n' 'Ansible-OnTheFly: leave the staging manifest to the pre-commit hook.' >&2
+        exit 1
+    fi
+    temporary=$(mktemp "./.${manifest}.XXXXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT
+    cp -p -- "$manifest" "$temporary"
+    "${PYTHON:-python3}" -I -c "$manifest_tool" generate --index >"$temporary"
+    mv -f -- "$temporary" "$manifest"
+    git add -- "$manifest"
+fi
 exec "${PYTHON:-python3}" -I -c "$manifest_tool" check --index

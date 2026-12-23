@@ -32,6 +32,12 @@ For offline use, first run `./start.sh --prepare` or `.\start.ps1 -Prepare` onli
 
 Stable and Staging keep separate runtimes under `runtimes/stable` and `runtimes/staging` in the cache. Development uses a temporary runtime. In `trust/policy.json`, `origin` identifies the expected repository for each source package; `principal` names the expected SSH signing identity and `minimum` sets the oldest allowed tag for each channel. See [trust maintenance](README.md#vertrauensdaten-pflegen).
 
+The OnTheFly starter's `staging` development branch does not select the
+upstream Staging channel or publish release tags. Its pre-commit hook
+generates the manifest from staged files; push `staging` by itself to
+`staging` with a fast-forward. CI checks pushes and pull requests for both
+branches. See [development](README.md#entwicklung).
+
 CoreDC is for a first-time installation on one pilot domain controller only. Verify the target and that the displayed installation paths are unused, then confirm both in the wizard. For details on SSH, WinRM and local WSL mode, see [targets and connections](README.md#ziele-und-verbindungen).
 
 ## Run data and passwords

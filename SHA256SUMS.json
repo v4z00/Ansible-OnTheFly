@@ -6,11 +6,11 @@
     },
     ".githooks/pre-commit": {
       "mode": "0755",
-      "sha256": "cb6e9fdc119c71fe333964db01939d2b42b114fa6e8b30c19740c05a8c025fa2"
+      "sha256": "ae428c33e5e4a62dd718562308f07d82c30a7142952f9a1e08505efe8866d53a"
     },
     ".githooks/pre-push": {
       "mode": "0755",
-      "sha256": "4ce30a2d016ae51dd04ec3a1597fa11dd7be86a681acbb7a81ed5c6509e9d845"
+      "sha256": "fb29ef333537872484d65e4f5e5e534896e2a6f4d5cd125022bdb01d6face3f9"
     },
     ".github/CODEOWNERS": {
       "mode": "0644",
@@ -22,7 +22,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "0644",
-      "sha256": "d29e79b8979103c5cd5774e724de69c3b388424b2e8b12fd996ed0a3a31b8836"
+      "sha256": "cfb303650a98edf57699447cc521b0b4257d11ba184a1397bb85b710592ef1c9"
     },
     ".gitignore": {
       "mode": "0644",
@@ -31,6 +31,10 @@
     "Ansible-OnTheFly.command": {
       "mode": "0755",
       "sha256": "1266c9bdccfa78224257fc9a2d7a1d08cbe5a1f9e72b894e166b8ebfa81d2d06"
+    },
+    "CHANGELOG.md": {
+      "mode": "0644",
+      "sha256": "2b6b57f401e942c96b3de5f10f3784bbb016104e0ce67c9a7046361321f43e85"
     },
     "LICENSE": {
       "mode": "0644",
@@ -42,15 +46,15 @@
     },
     "README.en.md": {
       "mode": "0644",
-      "sha256": "d486ae5988de2892d9964dc515a9812fc459d155016b49ebd094d383f9142b46"
+      "sha256": "1377607bf5b0d0c10242654195beec61d4b5cb48d1ac7323113833564eb13c0d"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "f35ffd326dc4b80a1f9a19586bd14f1fca7afd144019f9415265876d7c810d4a"
+      "sha256": "94a96b36a7a158b25ecd3a5ece15fdb525f241a0e3d54ce0f34937a960056703"
     },
     "SECURITY.md": {
       "mode": "0644",
-      "sha256": "083016684cb591739e64eb096ca6a078f54d495d67840aba1826ed929c309a5a"
+      "sha256": "636462830d7055994be7c39563176dec77b6776dfae6fa07833807971870e749"
     },
     "VERSION.txt": {
       "mode": "0644",
@@ -126,7 +130,7 @@
     },
     "tests/test_manifest.py": {
       "mode": "0644",
-      "sha256": "d7c0d78c6fc9649ceefcb4d1cd256e6dbecfd405e8955f2a4dfe0f866cfa4e3f"
+      "sha256": "334d5095961ec66527a224df15eaf3a18afd30a8194dd5d413e2dc7184c2ce39"
     },
     "tests/test_runtime.py": {
       "mode": "0644",
