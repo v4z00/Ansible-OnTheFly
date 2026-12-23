@@ -4,7 +4,7 @@ Die deutsche Hauptdokumentation steht in der [README.md](README.md). [English qu
 
 ## Start
 
-[Start](README.md#start) · [Sprache](README.md#sprache) · [Offline-Betrieb](README.md#vorbereiten-und-offline-starten)
+[Start](README.md#start) · [Sprache](README.md#sprache) · [Online vorbereiten und erstmals offline starten](README.md#vorbereiten-und-offline-starten) · [HTTPS-Ziele und Proxyfehler](README.md#https-ziele-für-die-vorbereitung)
 
 ## Vertrauen
 

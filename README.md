@@ -30,23 +30,48 @@ Im englischen Dialog mit `yes` oder `no` antworten, im deutschen mit `ja` oder `
 
 ## Vorbereiten und offline starten
 
-Mit Internetzugang Code und Runtime für die gewünschte Auswahl vorbereiten. `--prepare` bzw. `-Prepare` beendet den Starter ohne Wizard:
+Zuerst mit Internetzugang Code und Runtime für die gewünschte Auswahl vorbereiten. `--prepare` bzw. `-Prepare` muss mit Exitcode 0 enden; es öffnet den Wizard nicht. Erst danach den Starter ohne diese Option offline aufrufen. Beispiel für Stable ohne Add-ons oder Kerberos:
+
+```sh
+# Online vorbereiten:
+./start.sh --prepare --channel stable --lang de
+# Offline erstmals starten:
+./start.sh --channel stable --lang de
+```
+
+Mit CoreDC:
 
 | Plattform | Vorbereiten mit CoreDC | Offline starten mit CoreDC |
 |---|---|---|
 | macOS / Debian | `./start.sh --prepare --addon CoreDC` | `./start.sh --addon CoreDC` |
 | Windows | `.\start.ps1 -Prepare -Addon CoreDC` | `.\start.ps1 -Addon CoreDC` |
 
-Ohne CoreDC die Add-on-Option bei beiden Aufrufen weglassen. Für Kerberos bei **beiden** Aufrufen `--kerberos` bzw. `-Kerberos` ergänzen. Zum Offline-Einsatz dieselbe Quellen- und Runtime-Auswahl verwenden und `--prepare` bzw. `-Prepare` weglassen.
+Für Kerberos bei **beiden** Aufrufen `--kerberos` bzw. `-Kerberos` ergänzen.
 
 Für Offline-Läufe denselben signierten Kanal, dieselbe Add-on-Auswahl und denselben Benutzer-Cache unter `~/.local/share/ansible-otf` verwenden. Die Runtime liegt getrennt nach Kanal unter `runtimes/stable` bzw. `runtimes/staging`; der Entwicklungsmodus verwendet ein temporäres Verzeichnis. Unter Windows gilt das Home-Verzeichnis in WSL. Ein Alt-Cache aus dem bisherigen `main`-Verfahren gilt nicht als verifizierter Stand. Den gewünschten Kanal mit Internetzugang neu vorbereiten. Die Zielhosts müssen beim Offline-Lauf weiterhin erreichbar sein.
 
-Für die Vorbereitung hinter einem Proxy `https_proxy` oder `HTTPS_PROXY`
-für den Starter setzen. Der Git-HTTPS-Abruf von `github.com` zum
-Manifestnachweis nutzt dieselbe Proxy-Auswahl und `no_proxy`/`NO_PROXY`
-wie der Python-HTTPS-Abruf. Wenn der Manifestabruf scheitert, Proxy,
-Ausnahmen und Freigabe für `github.com` prüfen. Globale Git-Einstellungen
-sind dafür nicht nötig; TLS- und Release-Prüfungen bleiben wirksam.
+### HTTPS-Ziele für die Vorbereitung
+
+Für den Starter `https_proxy` oder `HTTPS_PROXY` setzen, falls der Zugang
+über einen Proxy läuft. Für den Stable-Lauf ohne Add-ons oder Kerberos
+werden diese HTTPS-Ziele (TCP 443) verwendet:
+
+| Schritt | Ziele und Zweck |
+|---|---|
+| Starter-ZIP, falls noch nicht vorhanden | `github.com` und `codeload.github.com` für den Download über GitHub; nicht Teil von `--prepare`. |
+| Signiertes Quellrelease | `api.github.com` für Tag- und Commit-Daten, `codeload.github.com` für das Quellarchiv. Die Signatur wird lokal geprüft. |
+| Manifestnachweis | Separater Git-HTTPS-Fetch an `github.com`, der das Manifest an den signierten Commit bindet. |
+| Python-Runtime | `pypi.org` für den Index, `files.pythonhosted.org` für die Wheels aus `requirements-controller.txt`. |
+| Galaxy-Collections | `galaxy.ansible.com` und das jeweilige Auslieferungsziel für die Archive aus `collections.lock.json`. Beispiel vom 24.12.2026: `checkmk.general` 8.5.1 wurde auf `ansible-galaxy-ng.s3.dualstack.us-east-1.amazonaws.com` weitergeleitet. Das Ziel kann sich ändern. |
+
+Der separate Git-Fetch verwendet dieselbe HTTPS-Proxy-Auswahl und
+`no_proxy`/`NO_PROXY`-Ausnahmen wie die Python-HTTPS-Abrufe. Wenn der
+Manifestabruf scheitert, Proxy, Ausnahmen und Erreichbarkeit von
+`github.com` prüfen; globale Git-Einstellungen sind dafür nicht nötig.
+Bei `CONNECT 403` für ein Galaxy-Archiv kann der Proxy das Weiterleitungsziel
+ablehnen: das konkrete Ziel ermitteln, gegen den gelockten Artefaktabruf
+prüfen und nur den einzelnen benötigten Host freigeben lassen. TLS-,
+Signatur- und Hashprüfungen bleiben aktiv.
 
 ## Vertrauen
 

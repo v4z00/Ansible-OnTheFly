@@ -1,5 +1,12 @@
 # Changelog
 
+## 24.12.2026 – Anleitung zur Offline-Vorbereitung
+
+- DE: HTTPS-Ziele je Abrufschritt, beobachteten Galaxy-Redirect und
+  Befehlsfolge für die Vorbereitung und den Offline-Erststart dokumentiert.
+- EN: Document the HTTPS destinations for each step, the observed Galaxy
+  redirect, and the commands for preparation and the first offline start.
+
 ## 24.12.2026 – OTF-02
 
 - DE: Git-Manifestabruf berücksichtigt den HTTPS-Proxy samt Ausnahmen;

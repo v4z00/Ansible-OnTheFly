@@ -28,14 +28,47 @@ Stable selects the newest matching `vX.Y.Z` tag for Allgm and, when selected, Co
 | Signed Staging | `./start.sh --channel staging` | `.\start.ps1 -Channel staging` |
 | Unsigned `main`, temporary development use only | `./start.sh --unverified-main` | `.\start.ps1 -UnverifiedMain` |
 
-For offline use, first run `./start.sh --prepare` or `.\start.ps1 -Prepare` online. Use the same signed channel, add-on and Kerberos options, and user account for both runs; omit the prepare option for the actual run. The unsigned development mode has no persistent cache or offline support. For migration from the old cache, see [offline setup](README.md#vorbereiten-und-offline-starten).
+Prepare the code and runtime online first. `--prepare` (PowerShell:
+`-Prepare`) must finish with exit code 0; it does not open the wizard.
+Then start offline without that option. Example for Stable without
+add-ons or Kerberos:
 
-For preparation behind a proxy, set `https_proxy` or `HTTPS_PROXY` for the
-launcher. The Git HTTPS fetch from `github.com` for manifest verification
-uses the same proxy selection and `no_proxy`/`NO_PROXY` exceptions as the
-Python HTTPS download. If the manifest fetch fails, check the proxy,
-exceptions and access to `github.com`. No global Git settings are needed;
-TLS and release verification remain enabled.
+```sh
+# Prepare online:
+./start.sh --prepare --channel stable --lang en
+# First offline start:
+./start.sh --channel stable --lang en
+```
+
+Use the same signed channel, add-on and Kerberos options, and user cache
+(`~/.local/share/ansible-otf`, in WSL under Windows) for both runs. The
+offline start uses the verified cache and runtime; target hosts must
+still be reachable for a run. Unsigned development mode has no persistent
+cache or offline support. For old-cache migration and CoreDC examples,
+see [offline setup](README.md#vorbereiten-und-offline-starten).
+
+### HTTPS destinations for preparation
+
+Set `https_proxy` or `HTTPS_PROXY` for the launcher if access requires a
+proxy. The Stable flow without add-ons or Kerberos uses these HTTPS
+destinations (TCP 443):
+
+| Step | Destinations and purpose |
+|---|---|
+| Launcher ZIP, if not already available | `github.com` and `codeload.github.com` for the GitHub download; outside `--prepare`. |
+| Signed source release | `api.github.com` for tag and commit data, `codeload.github.com` for the source archive. Signature verification runs locally. |
+| Manifest verification | A separate Git HTTPS fetch from `github.com` binds the manifest to the signed commit. |
+| Python runtime | `pypi.org` for the index, `files.pythonhosted.org` for the wheels in `requirements-controller.txt`. |
+| Galaxy collections | `galaxy.ansible.com` and the delivery host for each archive in `collections.lock.json`. Example from 24 December 2026: `checkmk.general` 8.5.1 redirected to `ansible-galaxy-ng.s3.dualstack.us-east-1.amazonaws.com`. The destination can change. |
+
+The separate Git fetch uses the same HTTPS proxy selection and
+`no_proxy`/`NO_PROXY` exceptions as the Python HTTPS downloads. If the
+manifest fetch fails, check the proxy, exceptions, and access to
+`github.com`; no global Git settings are needed. A `CONNECT 403` while
+downloading a Galaxy archive can mean the proxy rejected the redirect
+destination. Identify the exact host, verify that it serves the locked
+artifact, and request access to that host only. TLS, signature, and hash
+verification remain enabled.
 
 Stable and Staging keep separate runtimes under `runtimes/stable` and `runtimes/staging` in the cache. Development uses a temporary runtime. In `trust/policy.json`, `origin` identifies the expected repository for each source package; `principal` names the expected SSH signing identity and `minimum` sets the oldest allowed tag for each channel. See [trust maintenance](README.md#vertrauensdaten-pflegen).
 
