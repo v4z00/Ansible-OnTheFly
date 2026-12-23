@@ -124,8 +124,9 @@ class BindingTests(unittest.TestCase):
     def test_only_transport_failures_are_reported_as_connection_errors(self):
         prefix = b"fatal: unable to access 'https://github.com/v4z00/Ansible-Allgm.git/': "
         for detail, expected in (
-            (b"Could not resolve host: github.com", ConnectionError),
-            (b"The requested URL returned error: 503", ConnectionError),
+            (b"Could not resolve host: github.com", binding.ManifestFetchUnavailable),
+            (b"Could not resolve proxy: example.invalid", binding.ManifestFetchUnavailable),
+            (b"The requested URL returned error: 503", binding.ManifestFetchUnavailable),
             (b"SSL certificate problem: unable to get local issuer certificate", RuntimeError),
             (b"The requested URL returned error: 302", RuntimeError),
             (b"The requested URL returned error: 403", RuntimeError),
@@ -146,10 +147,32 @@ class BindingTests(unittest.TestCase):
                     return process
 
                 popen.side_effect = fail
-                with self.assertRaises(expected):
+                with self.assertRaises(expected) as failure:
                     binding._git("/usr/bin/git", Path(root), ["fetch"], fetch=True)
+                self.assertNotIn(detail.decode(), str(failure.exception))
                 env = popen.call_args.kwargs["env"]
                 self.assertEqual(env["GIT_DIR"], root)
                 self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
                 self.assertNotIn("GIT_CONFIG_COUNT", env)
                 self.assertNotIn("HTTPS_PROXY", env)
+
+    def test_https_proxy_matches_download_selection_and_bypass_only_during_fetch(self):
+        upper = "http://upper.example.invalid"
+        lower = "http://lower.example.invalid"
+        for fetch, settings, expected in (
+            (True, {"HTTPS_PROXY": upper}, upper),
+            (True, {"HTTPS_PROXY": upper, "https_proxy": lower}, lower),
+            (True, {"HTTPS_PROXY": upper, "NO_PROXY": ".github.com"}, None),
+            (True, {"HTTPS_PROXY": upper, "NO_PROXY": "example.invalid"}, upper),
+            (True, {"HTTPS_PROXY": upper, "NO_PROXY": "example.invalid", "no_proxy": "*"}, None),
+            (False, {"HTTPS_PROXY": upper}, None),
+        ):
+            with (
+                self.subTest(fetch=fetch, settings=settings),
+                tempfile.TemporaryDirectory() as root,
+                patch.dict(os.environ, settings, clear=True),
+                patch.object(binding.subprocess, "Popen") as popen,
+            ):
+                popen.return_value.__enter__.return_value.wait.return_value = 0
+                binding._git("/usr/bin/git", Path(root), ["fetch" if fetch else "init"], fetch=fetch)
+                self.assertEqual(popen.call_args.kwargs["env"].get("https_proxy"), expected)

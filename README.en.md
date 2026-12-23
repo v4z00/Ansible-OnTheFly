@@ -30,6 +30,13 @@ Stable selects the newest matching `vX.Y.Z` tag for Allgm and, when selected, Co
 
 For offline use, first run `./start.sh --prepare` or `.\start.ps1 -Prepare` online. Use the same signed channel, add-on and Kerberos options, and user account for both runs; omit the prepare option for the actual run. The unsigned development mode has no persistent cache or offline support. For migration from the old cache, see [offline setup](README.md#vorbereiten-und-offline-starten).
 
+For preparation behind a proxy, set `https_proxy` or `HTTPS_PROXY` for the
+launcher. The Git HTTPS fetch from `github.com` for manifest verification
+uses the same proxy selection and `no_proxy`/`NO_PROXY` exceptions as the
+Python HTTPS download. If the manifest fetch fails, check the proxy,
+exceptions and access to `github.com`. No global Git settings are needed;
+TLS and release verification remain enabled.
+
 Stable and Staging keep separate runtimes under `runtimes/stable` and `runtimes/staging` in the cache. Development uses a temporary runtime. In `trust/policy.json`, `origin` identifies the expected repository for each source package; `principal` names the expected SSH signing identity and `minimum` sets the oldest allowed tag for each channel. See [trust maintenance](README.md#vertrauensdaten-pflegen).
 
 The OnTheFly starter's `staging` development branch does not select the

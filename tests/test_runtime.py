@@ -469,6 +469,16 @@ class CliTest(unittest.TestCase):
                 self.assertNotIn("private-value", stderr.getvalue())
         self.ensure.assert_not_called()
 
+    def test_git_manifest_connection_error_reports_proxy_action_without_details(self):
+        self.cache.prepare = MagicMock(side_effect=cli.ManifestFetchUnavailable("private-proxy-secret"))
+        for lang, expected in (("de", "GitHub-Manifestabruf nicht erreichbar; prüfe"), ("en", "check HTTPS_PROXY")):
+            with self.subTest(lang=lang), redirect_stderr(io.StringIO()) as stderr:
+                self.assertEqual(cli.main(["--prepare", "--lang", lang]), 1)
+                self.assertIn(expected, stderr.getvalue())
+                self.assertIn("NO_PROXY", stderr.getvalue())
+                self.assertNotIn("private-proxy-secret", stderr.getvalue())
+        self.ensure.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

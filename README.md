@@ -41,6 +41,13 @@ Ohne CoreDC die Add-on-Option bei beiden Aufrufen weglassen. Für Kerberos bei *
 
 Für Offline-Läufe denselben signierten Kanal, dieselbe Add-on-Auswahl und denselben Benutzer-Cache unter `~/.local/share/ansible-otf` verwenden. Die Runtime liegt getrennt nach Kanal unter `runtimes/stable` bzw. `runtimes/staging`; der Entwicklungsmodus verwendet ein temporäres Verzeichnis. Unter Windows gilt das Home-Verzeichnis in WSL. Ein Alt-Cache aus dem bisherigen `main`-Verfahren gilt nicht als verifizierter Stand. Den gewünschten Kanal mit Internetzugang neu vorbereiten. Die Zielhosts müssen beim Offline-Lauf weiterhin erreichbar sein.
 
+Für die Vorbereitung hinter einem Proxy `https_proxy` oder `HTTPS_PROXY`
+für den Starter setzen. Der Git-HTTPS-Abruf von `github.com` zum
+Manifestnachweis nutzt dieselbe Proxy-Auswahl und `no_proxy`/`NO_PROXY`
+wie der Python-HTTPS-Abruf. Wenn der Manifestabruf scheitert, Proxy,
+Ausnahmen und Freigabe für `github.com` prüfen. Globale Git-Einstellungen
+sind dafür nicht nötig; TLS- und Release-Prüfungen bleiben wirksam.
+
 ## Vertrauen
 
 Das Vertrauen beginnt bei der OnTheFly-Installation selbst. Vor dem ersten Start die Herkunft und Integrität des Starters einschließlich der mitgelieferten `trust/`-Dateien separat prüfen. Diese Dateien legen fest, welchen Signaturschlüsseln der Starter vertraut.

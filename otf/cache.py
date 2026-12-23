@@ -691,7 +691,7 @@ def prepare(root: Path, channel: str, addons: tuple[str, ...], ready: Callable[[
         else:
             status = tr("aktuell und geprüft", "up to date and verified")
         return _result(candidate, runtime, sources, channel, status)
-    except IntegrityError:
+    except (IntegrityError, binding.ManifestFetchUnavailable):
         raise
     except ConnectionError:
         raise RuntimeError(

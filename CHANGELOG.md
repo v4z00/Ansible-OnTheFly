@@ -1,5 +1,12 @@
 # Changelog
 
+## 24.12.2026 – OTF-02
+
+- DE: Git-Manifestabruf berücksichtigt den HTTPS-Proxy samt Ausnahmen;
+  bei fehlender Verbindung nennt der Starter die zu prüfenden Einstellungen.
+- EN: Git manifest fetching honors the HTTPS proxy and its exclusions;
+  connection errors tell the operator which settings to check.
+
 ## 24.12.2026 – Staging
 
 - DE: Separaten Staging-Zweig für geprüfte Fast-forward-Pushes ergänzen;

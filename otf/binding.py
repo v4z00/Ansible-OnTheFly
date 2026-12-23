@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from contextlib import suppress
 from pathlib import Path
+from urllib.request import getproxies, proxy_bypass
 
 _REPOS = {"Ansible-Allgm", "Windows-Core-DC"}
 _OID = re.compile(r"[0-9a-f]{40}")
@@ -19,12 +20,16 @@ _TREE_MODES = {b"40000", b"100644", b"100755", b"120000", b"160000"}
 _MAX_OBJECT = 2 * 1024 * 1024
 _NETWORK_FAILURE = re.compile(
     rb"^fatal: unable to access '[^']+': (?:"
-    rb"Could not resolve host: |Failed to connect to |Could not connect to server|"
+    rb"Could not resolve (?:host|proxy): |Failed to connect to |Could not connect to server|"
     rb"Connection timed out|Connection reset by peer|Operation timed out|"
     rb"The requested URL returned error: (?:429|5[0-9]{2})\s*$)"
     rb"|^error: RPC failed; (?:HTTP (?:429|5[0-9]{2}) curl 22\b|curl (?:6|7|28|52|55|56)\b)",
     re.MULTILINE,
 )
+
+
+class ManifestFetchUnavailable(ConnectionError):
+    """The public Git fetch could not reach its source."""
 
 
 def _validate_input(commit: str, manifest_bytes: bytes) -> None:
@@ -116,6 +121,8 @@ def _git(git: str, root: Path, args: list[str], *, fetch: bool = False) -> bytes
         "GIT_NO_LAZY_FETCH": "1",
         "GIT_ALLOW_PROTOCOL": "https" if fetch else "",
     }
+    if fetch and (proxy := getproxies().get("https")) and not proxy_bypass("github.com"):
+        env["https_proxy"] = proxy
     command = [
         git,
         "-c",
@@ -151,7 +158,7 @@ def _git(git: str, root: Path, args: list[str], *, fetch: bool = False) -> bytes
                 except subprocess.TimeoutExpired as error:
                     with suppress(ProcessLookupError):
                         os.killpg(process.pid, signal.SIGKILL)
-                    failure = ConnectionError if fetch else RuntimeError
+                    failure = ManifestFetchUnavailable if fetch else RuntimeError
                     raise failure("Zeitlimit für Git-Manifest-Beleg überschritten") from error
         except ConnectionError:
             raise
@@ -161,8 +168,8 @@ def _git(git: str, root: Path, args: list[str], *, fetch: bool = False) -> bytes
             stderr.seek(0)
             details = stderr.read(4096)
             if fetch and _NETWORK_FAILURE.search(details):
-                raise ConnectionError("GitHub für Manifest-Beleg vorübergehend nicht erreichbar")
-            raise RuntimeError(f"Git-Manifest-Beleg fehlgeschlagen: {details.decode('utf-8', 'replace').strip()}")
+                raise ManifestFetchUnavailable()
+            raise RuntimeError("Git-Manifest-Beleg fehlgeschlagen")
         stdout.seek(0)
         result = stdout.read(_MAX_OBJECT + 1)
         if len(result) > _MAX_OBJECT:

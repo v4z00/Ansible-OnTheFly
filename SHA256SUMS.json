@@ -34,7 +34,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "2b6b57f401e942c96b3de5f10f3784bbb016104e0ce67c9a7046361321f43e85"
+      "sha256": "66f315af52db7a32342a38b4182b7896058b6872ac45dbf088d885a3f1216b57"
     },
     "LICENSE": {
       "mode": "0644",
@@ -46,11 +46,11 @@
     },
     "README.en.md": {
       "mode": "0644",
-      "sha256": "1377607bf5b0d0c10242654195beec61d4b5cb48d1ac7323113833564eb13c0d"
+      "sha256": "3aec158e6a53e85a48d327e6ce9be9f9538fe28500dc40f3dd2e0521981d891e"
     },
     "README.md": {
       "mode": "0644",
-      "sha256": "94a96b36a7a158b25ecd3a5ece15fdb525f241a0e3d54ce0f34937a960056703"
+      "sha256": "c3b6684cd1c38a3fabcda19d0ff634ef15d8fd681e300156d0f789dba5d8ef04"
     },
     "SECURITY.md": {
       "mode": "0644",
@@ -70,15 +70,15 @@
     },
     "otf/__main__.py": {
       "mode": "0644",
-      "sha256": "112adecbe699a2d8fbd014c7fc9f27962c42ac6b373acced39778fab12a8e228"
+      "sha256": "245be4df3739ca51e17f728f58dbfd98bbc120f2160d64af077f23b65a8d353d"
     },
     "otf/binding.py": {
       "mode": "0644",
-      "sha256": "f122c11e81cd1da949ea1144ff0e5574d1860c5ed5e72bab27e52130edda96de"
+      "sha256": "05c07057c466c35a82c106dfee13ccc5d1b02cf0dd5afd7b9691fac74f29f5cd"
     },
     "otf/cache.py": {
       "mode": "0644",
-      "sha256": "c3a53a944508495de23b0c1792d2ebef0a7987188422fdb78ffeb963f4175956"
+      "sha256": "7c4abde80216caeb19b2a6e95cb3188448514c3d45c07c003032fcc2bb16c44c"
     },
     "otf/i18n.py": {
       "mode": "0644",
@@ -118,7 +118,7 @@
     },
     "tests/test_binding.py": {
       "mode": "0644",
-      "sha256": "c9111e0a88a235f5f326cf3842327f09b44ce49276628e7ea011e1e7819cb736"
+      "sha256": "74a8bde0d77b775d6a513797577541b68c299b0ded85562fd21291d7f0f4ae50"
     },
     "tests/test_cache.py": {
       "mode": "0644",
@@ -134,7 +134,7 @@
     },
     "tests/test_runtime.py": {
       "mode": "0644",
-      "sha256": "e54614e2b3d13fc151c4ce333de46b172a4fc7db1f8159b9d8cb534720cdb46e"
+      "sha256": "acf22cbcd3701298ddfb7317fdfb35f7ac5f36af60cfeca91d941077525b5d0e"
     },
     "tests/test_starters.py": {
       "mode": "0644",

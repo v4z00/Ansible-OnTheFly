@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import IntegrityError, runtime
+from .binding import ManifestFetchUnavailable
 from .i18n import LANGUAGES, language, set_language, tr
 
 
@@ -267,6 +268,15 @@ def main(argv=None):
         return 130
     except EOFError:
         print(tr("Eingabe beendet.", "Input closed."), file=sys.stderr)
+        return 1
+    except ManifestFetchUnavailable:
+        print(
+            tr(
+                "GitHub-Manifestabruf nicht erreichbar; prüfe HTTPS_PROXY, NO_PROXY und die Freigabe für github.com.",
+                "GitHub manifest fetch could not connect; check HTTPS_PROXY, NO_PROXY and access to github.com.",
+            ),
+            file=sys.stderr,
+        )
         return 1
     except IntegrityError:
         print(
