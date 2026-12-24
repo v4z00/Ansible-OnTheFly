@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.2 – 24.12.2026
+
+- DE: Signierte Upstream-Releases für Allgm und optional CoreDC prüfen,
+  Offline-Caches erneut verifizieren und Rückrollschutz anwenden. Private
+  Laufdaten unter Linux und WSL bevorzugt im RAM ablegen.
+- DE: HTTPS-Proxy beim Git-Manifestabruf berücksichtigen. Proxy-Ziele und
+  Offline-Vorbereitung sind dokumentiert. Bestehende Caches aus dem früheren
+  `main`-Verfahren für den gewünschten Kanal neu vorbereiten.
+- EN: Verify signed upstream releases for Allgm and optional CoreDC,
+  reverify offline caches, and enforce rollback protection. Prefer RAM for
+  private run data on Linux and WSL.
+- EN: Honor the HTTPS proxy when fetching manifests with Git. The docs cover
+  proxy destinations and offline preparation. Prepare caches from the former
+  `main` workflow again for the intended channel.
+
 ## 24.12.2026 – Anleitung zur Offline-Vorbereitung
 
 - DE: HTTPS-Ziele je Abrufschritt, beobachteten Galaxy-Redirect und

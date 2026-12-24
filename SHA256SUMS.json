@@ -34,7 +34,7 @@
     },
     "CHANGELOG.md": {
       "mode": "0644",
-      "sha256": "d5f1d07dd54bf738771e8f38a418de481961bd966e555fe49997bfd46014677f"
+      "sha256": "736d67b82aa8782f6d4358823ec4b3d2b46221b5dc4c70cfbcf4048039488c3b"
     },
     "LICENSE": {
       "mode": "0644",
@@ -58,7 +58,7 @@
     },
     "VERSION.txt": {
       "mode": "0644",
-      "sha256": "80447316529fc62014fbaa047fb67c51ac30e32830cda370405349d8d66d196c"
+      "sha256": "297b50f08386d3521f8fdaf2f78eb8d9d0acdf452d2e61596905fba37208c792"
     },
     "manifest.py": {
       "mode": "0644",
